@@ -43,10 +43,14 @@ class _SignUpScreenState extends State<SignUpScreen> {
   final TextEditingController _phoneController = TextEditingController();
   final TextEditingController _referCodeController = TextEditingController();
   final TextEditingController _unifiedNumberController =
-      TextEditingController();
+  TextEditingController();
 
   String? _registrationType = 'individual';
-  String? _selectedUserType;
+
+  /// حقل "نوع المستخدم" أُزيل من النموذج — تُرسل هذه القيمة تلقائيًا لكل
+  /// تسجيل (الباكند ما زال يتوقع membership_type). غيّرها هنا إن أردت قيمة أخرى.
+  static const String _kDefaultUserType = 'مسوق عقاري';
+  final String _selectedUserType = _kDefaultUserType;
 
   /// حارس إعادة الدخول لزرّ الرجوع — نقرة مزدوجة سريعة أو فتح الحوار مرّتين.
   bool _handlingBack = false;
@@ -73,9 +77,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
     if (code != null && code.isNotEmpty && mounted) {
       setState(() {
         _referCodeController.text = code;
-        // يخفي حقل "نوع المستخدم" في الواجهة (انظر أدناه) فلا بد من قيمة
-        // مسبقة هنا حتى يمر تحقق _register() دون أن يظهر الحقل أصلاً.
-        _selectedUserType = 'مسوق عقاري';
       });
     }
   }
@@ -150,410 +151,385 @@ class _SignUpScreenState extends State<SignUpScreen> {
         _handleBack();
       },
       child: Scaffold(
-      backgroundColor: const Color(0xFFF4F6F9),
-      extendBodyBehindAppBar: true,
-      appBar: isDesktop
-          ? WebMenuBar()
-          : AppBar(
-              backgroundColor: Colors.transparent,
-              elevation: 0,
-              toolbarHeight: AppBarSpec.height,
-              // زرّ الرجوع يمرّ عبر _handleBack: لمن جاء برابط إحالة يعرض تأكيد
-              // إلغاء التسجيل ثم ينتقل للرئيسية؛ لغيره سلوك RootFallbackScope
-              // القائم. (Get.back() وحدها "ميتة" هنا لأن الشاشة جذر المكدّس
-              // بعد Get.offAllNamed من تدفّق الإحالة / السبلاش.)
-              leading: Padding(
-                padding: const EdgeInsets.all(8),
-                child: Material(
-                  color: Colors.black.withValues(alpha: 0.22),
-                  shape: const CircleBorder(),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: _handleBack,
-                    child: const Padding(
-                      padding: EdgeInsets.all(7),
-                      child: Icon(
-                        Icons.arrow_back_ios_new_rounded,
-                        color: Colors.white,
-                        size: 18,
-                      ),
-                    ),
+        backgroundColor: const Color(0xFFF4F6F9),
+        extendBodyBehindAppBar: true,
+        appBar: isDesktop
+            ? WebMenuBar()
+            : AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          toolbarHeight: AppBarSpec.height,
+          // زرّ الرجوع يمرّ عبر _handleBack: لمن جاء برابط إحالة يعرض تأكيد
+          // إلغاء التسجيل ثم ينتقل للرئيسية؛ لغيره سلوك RootFallbackScope
+          // القائم. (Get.back() وحدها "ميتة" هنا لأن الشاشة جذر المكدّس
+          // بعد Get.offAllNamed من تدفّق الإحالة / السبلاش.)
+          leading: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Material(
+              color: Colors.black.withValues(alpha: 0.22),
+              shape: const CircleBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: _handleBack,
+                child: const Padding(
+                  padding: EdgeInsets.all(7),
+                  child: Icon(
+                    Icons.arrow_back_ios_new_rounded,
+                    color: Colors.white,
+                    size: 18,
                   ),
                 ),
               ),
             ),
-      body: GetBuilder<AuthController>(
-        builder: (authController) {
-          // Single-child Stack kept for structural stability; the gradient
-          // header is now an inline sliver of the scroll content (see below)
-          // instead of a fixed-height Positioned layer.
-          return Stack(
-            children: [
-              SafeArea(
-                top: false,
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final maxWidth = constraints.maxWidth > 700
-                        ? 520.0
-                        : double.infinity;
+          ),
+        ),
+        body: GetBuilder<AuthController>(
+          builder: (authController) {
+            // Single-child Stack kept for structural stability; the gradient
+            // header is now an inline sliver of the scroll content (see below)
+            // instead of a fixed-height Positioned layer.
+            return Stack(
+              children: [
+                SafeArea(
+                  top: false,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final maxWidth = constraints.maxWidth > 700
+                          ? 520.0
+                          : double.infinity;
 
-                    return Center(
-                      child: SingleChildScrollView(
-                        physics: const BouncingScrollPhysics(),
-                        padding: const EdgeInsets.only(bottom: Spacing.xxl),
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(maxWidth: maxWidth),
-                          child: Form(
-                            key: _formKey,
-                            child: Column(
-                              children: [
-                                // ── Gradient header ──────────────────────
-                                // Wraps its own content (logo + title +
-                                // subtitle) so the text can never bleed past
-                                // the gradient onto the light page background.
-                                // The old fixed-height Positioned layer
-                                // (size.height * 0.30) clipped the subtitle on
-                                // shorter screens / larger text scales.
-                                Container(
-                                  width: double.infinity,
-                                  padding: EdgeInsets.fromLTRB(
-                                    Spacing.pagePadding,
-                                    MediaQuery.of(context).padding.top +
-                                        AppBarSpec.height +
-                                        Spacing.sm,
-                                    Spacing.pagePadding,
-                                    Spacing.xl,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      begin: Alignment.topLeft,
-                                      end: Alignment.bottomRight,
-                                      colors: [
-                                        primary,
-                                        primary.withValues(alpha: 0.72),
-                                      ],
+                      return Center(
+                        child: SingleChildScrollView(
+                          physics: const BouncingScrollPhysics(),
+                          padding: const EdgeInsets.only(bottom: Spacing.xxl),
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(maxWidth: maxWidth),
+                            child: Form(
+                              key: _formKey,
+                              child: Column(
+                                children: [
+                                  // ── Gradient header ──────────────────────
+                                  // Wraps its own content (logo + title +
+                                  // subtitle) so the text can never bleed past
+                                  // the gradient onto the light page background.
+                                  // The old fixed-height Positioned layer
+                                  // (size.height * 0.30) clipped the subtitle on
+                                  // shorter screens / larger text scales.
+                                  Container(
+                                    width: double.infinity,
+                                    padding: EdgeInsets.fromLTRB(
+                                      Spacing.pagePadding,
+                                      MediaQuery.of(context).padding.top +
+                                          AppBarSpec.height +
+                                          Spacing.sm,
+                                      Spacing.pagePadding,
+                                      Spacing.xl,
                                     ),
-                                    borderRadius: const BorderRadius.vertical(
-                                      bottom: Radius.circular(
-                                        AppRadius.extraLarge,
-                                      ),
-                                    ),
-                                  ),
-                                  child: Column(
-                                    children: [
-                                      Container(
-                                        width: AvatarSpec.profile,
-                                        height: AvatarSpec.profile,
-                                        decoration: BoxDecoration(
-                                          color: Colors.white,
-                                          borderRadius: BorderRadius.circular(
-                                            AppRadius.extraLarge,
-                                          ),
-                                          boxShadow: AppShadows.soft(
-                                            blur: 14,
-                                            opacity: 0.1,
-                                          ),
-                                        ),
-                                        child: Center(
-                                          child: Image.asset(
-                                            Images.logo,
-                                            width: 48,
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(height: Spacing.lg),
-                                      Text(
-                                        'sign_up'.tr,
-                                        style: AppTypography.h3.copyWith(
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                      const SizedBox(height: Spacing.xs),
-                                      Text(
-                                        'complete_form_data'.tr,
-                                        textAlign: TextAlign.center,
-                                        style: AppTypography.small.copyWith(
-                                          color: Colors.white.withValues(
-                                            alpha: 0.85,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(height: Spacing.lg),
-
-                                // ── Form card ─────────────────────────────
-                                Container(
-                                  margin: const EdgeInsets.symmetric(
-                                    horizontal: Spacing.pagePadding,
-                                  ),
-                                  padding: const EdgeInsets.all(
-                                    CardSpec.padding,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    borderRadius: BorderRadius.circular(
-                                      AppRadius.large,
-                                    ),
-                                    boxShadow: AppShadows.soft(
-                                      blur: 12,
-                                      opacity: 0.08,
-                                    ),
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      // Full name
-                                      _fieldLabel('full_name'.tr),
-                                      const SizedBox(height: Spacing.sm),
-                                      _textField(
-                                        controller: _fullNameController,
-                                        focusNode: _firstNameFocus,
-                                        nextFocus: _emailFocus,
-                                        hint: 'enter_full_name_hint'.tr,
-                                        icon: Icons.person_outline_rounded,
-                                        primary: primary,
-                                        keyboardType: TextInputType.name,
-                                      ),
-                                      const SizedBox(height: Spacing.md),
-
-                                      // Email
-                                      _fieldLabel('email'.tr),
-                                      const SizedBox(height: Spacing.sm),
-                                      _textField(
-                                        controller: _emailController,
-                                        focusNode: _emailFocus,
-                                        nextFocus: _phoneFocus,
-                                        hint: 'enter_email_optional'.tr,
-                                        icon: Icons.mail_outline_rounded,
-                                        primary: primary,
-                                        keyboardType:
-                                            TextInputType.emailAddress,
-                                      ),
-                                      const SizedBox(height: Spacing.md),
-
-                                      // Phone
-                                      _fieldLabel('phone'.tr),
-                                      const SizedBox(height: Spacing.sm),
-                                      _buildPhoneField(primary),
-                                      const SizedBox(height: Spacing.md),
-
-                                      // User type / نوع التسجيل / الرقم الموحد —
-                                      // تختفي جميعها لمن جاء عبر رابط إحالة (انظر
-                                      // _isReferralSignUp)، ويظهر بدلاً منها نموذج
-                                      // "اختر نوع الحساب" (بيانات الهوية كمزوّد
-                                      // خدمة) في مكانها مباشرة — فيُسجَّل بذلك
-                                      // كمزوّد خدمة بتسجيل واحد متصل، لا تسجيل
-                                      // كمستخدم ثم "انضمام كمزوّد خدمة" منفصل لاحقاً.
-                                      if (!_isReferralSignUp) ...[
-                                        _fieldLabel('user_type'.tr),
-                                        const SizedBox(height: Spacing.sm),
-                                        AppDropdown<String>(
-                                          value: _selectedUserType,
-                                          hintText:
-                                              'please_select_user_type'.tr,
-                                          leadingIcon: Icons.groups_outlined,
-                                          items: [
-                                            DropdownMenuItem(
-                                              value: 'باحث عن عقار',
-                                              child: Text('property_seeker'.tr),
-                                            ),
-                                            DropdownMenuItem(
-                                              value: 'مسوق عقاري',
-                                              child: Text(
-                                                'real_estate_marketer'.tr,
-                                              ),
-                                            ),
-                                          ],
-                                          onChanged: (value) => setState(
-                                            () => _selectedUserType = value,
-                                          ),
-                                        ),
-                                        const SizedBox(height: Spacing.md),
-
-                                        // Registration type
-                                        _fieldLabel('registration_type'.tr),
-                                        const SizedBox(height: Spacing.sm),
-                                        AppDropdown<String>(
-                                          value: _registrationType,
-                                          hintText: 'registration_type'.tr,
-                                          leadingIcon: Icons.badge_outlined,
-                                          items: [
-                                            DropdownMenuItem(
-                                              value: 'individual',
-                                              child: Text('individual'.tr),
-                                            ),
-                                            DropdownMenuItem(
-                                              value: 'organization',
-                                              child: Text(
-                                                'organization_label'.tr,
-                                              ),
-                                            ),
-                                          ],
-                                          onChanged: (value) => setState(
-                                            () => _registrationType = value,
-                                          ),
-                                        ),
-
-                                        // Unified number (organization only)
-                                        if (_registrationType ==
-                                            'organization') ...[
-                                          const SizedBox(height: Spacing.md),
-                                          _fieldLabel('unified_number'.tr),
-                                          const SizedBox(height: Spacing.sm),
-                                          _textField(
-                                            controller:
-                                                _unifiedNumberController,
-                                            focusNode: _unifiedNumberFocus,
-                                            hint: 'enter_unified_number'.tr,
-                                            icon: Icons.pin_outlined,
-                                            primary: primary,
-                                            keyboardType: TextInputType.number,
-                                            textInputAction:
-                                                TextInputAction.done,
-                                            inputFormatters: [
-                                              FilteringTextInputFormatter
-                                                  .digitsOnly,
-                                            ],
-                                          ),
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                        colors: [
+                                          primary,
+                                          primary.withValues(alpha: 0.72),
                                         ],
-                                      ] else ...[
-                                        _fieldLabel('choose_account_type'.tr),
+                                      ),
+                                      borderRadius: const BorderRadius.vertical(
+                                        bottom: Radius.circular(
+                                          AppRadius.extraLarge,
+                                        ),
+                                      ),
+                                    ),
+                                    child: Column(
+                                      children: [
+                                        Container(
+                                          width: AvatarSpec.profile,
+                                          height: AvatarSpec.profile,
+                                          decoration: BoxDecoration(
+                                            color: Colors.white,
+                                            borderRadius: BorderRadius.circular(
+                                              AppRadius.extraLarge,
+                                            ),
+                                            boxShadow: AppShadows.soft(
+                                              blur: 14,
+                                              opacity: 0.1,
+                                            ),
+                                          ),
+                                          child: Center(
+                                            child: Image.asset(
+                                              Images.logo,
+                                              width: 48,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(height: Spacing.lg),
+                                        Text(
+                                          'sign_up'.tr,
+                                          style: AppTypography.h3.copyWith(
+                                            color: Colors.white,
+                                          ),
+                                        ),
                                         const SizedBox(height: Spacing.xs),
                                         Text(
-                                          'provider_upgrade_subtitle'.tr,
-                                          style: AppTypography.caption.copyWith(
-                                            color: const Color(0xFF6B7280),
+                                          'complete_form_data'.tr,
+                                          textAlign: TextAlign.center,
+                                          style: AppTypography.small.copyWith(
+                                            color: Colors.white.withValues(
+                                              alpha: 0.85,
+                                            ),
                                           ),
                                         ),
-                                        const SizedBox(height: Spacing.md),
-                                        const ProviderIdentityForm(),
-                                        const SizedBox(height: Spacing.md),
                                       ],
+                                    ),
+                                  ),
+                                  const SizedBox(height: Spacing.lg),
 
-                                      // Applied referral code (read-only confirmation, only when auto-filled via link)
-                                      if (_referCodeController
-                                          .text
-                                          .isNotEmpty) ...[
-                                        const SizedBox(height: Spacing.md),
-                                        _fieldLabel('applied_referral_code'.tr),
+                                  // ── Form card ─────────────────────────────
+                                  Container(
+                                    margin: const EdgeInsets.symmetric(
+                                      horizontal: Spacing.pagePadding,
+                                    ),
+                                    padding: const EdgeInsets.all(
+                                      CardSpec.padding,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadius.large,
+                                      ),
+                                      boxShadow: AppShadows.soft(
+                                        blur: 12,
+                                        opacity: 0.08,
+                                      ),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                      children: [
+                                        // Full name
+                                        _fieldLabel('full_name'.tr),
                                         const SizedBox(height: Spacing.sm),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: FieldSpec.padding,
-                                            vertical: FieldSpec.padding,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: const Color(0xFFF0FDF4),
-                                            borderRadius: BorderRadius.circular(
-                                              FieldSpec.radius,
-                                            ),
-                                            border: Border.all(
-                                              color: const Color(0xFF86EFAC),
-                                            ),
-                                          ),
-                                          child: Row(
-                                            children: [
-                                              const Icon(
-                                                Icons.check_circle,
-                                                color: Color(0xFF16A34A),
-                                                size: IconSpec.small,
+                                        _textField(
+                                          controller: _fullNameController,
+                                          focusNode: _firstNameFocus,
+                                          nextFocus: _emailFocus,
+                                          hint: 'enter_full_name_hint'.tr,
+                                          icon: Icons.person_outline_rounded,
+                                          primary: primary,
+                                          keyboardType: TextInputType.name,
+                                        ),
+                                        const SizedBox(height: Spacing.md),
+
+                                        // Email
+                                        _fieldLabel('email'.tr),
+                                        const SizedBox(height: Spacing.sm),
+                                        _textField(
+                                          controller: _emailController,
+                                          focusNode: _emailFocus,
+                                          nextFocus: _phoneFocus,
+                                          hint: 'enter_email_optional'.tr,
+                                          icon: Icons.mail_outline_rounded,
+                                          primary: primary,
+                                          keyboardType:
+                                          TextInputType.emailAddress,
+                                        ),
+                                        const SizedBox(height: Spacing.md),
+
+                                        // Phone
+                                        _fieldLabel('phone'.tr),
+                                        const SizedBox(height: Spacing.sm),
+                                        _buildPhoneField(primary),
+                                        const SizedBox(height: Spacing.md),
+
+                                        // User type / نوع التسجيل / الرقم الموحد —
+                                        // تختفي جميعها لمن جاء عبر رابط إحالة (انظر
+                                        // _isReferralSignUp)، ويظهر بدلاً منها نموذج
+                                        // "اختر نوع الحساب" (بيانات الهوية كمزوّد
+                                        // خدمة) في مكانها مباشرة — فيُسجَّل بذلك
+                                        // كمزوّد خدمة بتسجيل واحد متصل، لا تسجيل
+                                        // كمستخدم ثم "انضمام كمزوّد خدمة" منفصل لاحقاً.
+                                        if (!_isReferralSignUp) ...[
+                                          // Registration type
+                                          _fieldLabel('registration_type'.tr),
+                                          const SizedBox(height: Spacing.sm),
+                                          AppDropdown<String>(
+                                            value: _registrationType,
+                                            hintText: 'registration_type'.tr,
+                                            leadingIcon: Icons.badge_outlined,
+                                            items: [
+                                              DropdownMenuItem(
+                                                value: 'individual',
+                                                child: Text('individual'.tr),
                                               ),
-                                              const SizedBox(width: Spacing.sm),
-                                              Expanded(
+                                              DropdownMenuItem(
+                                                value: 'organization',
                                                 child: Text(
-                                                  _referCodeController.text,
-                                                  style: AppTypography.bodyBold
-                                                      .copyWith(
-                                                        color: const Color(
-                                                          0xFF15803D,
-                                                        ),
-                                                      ),
+                                                  'organization_label'.tr,
                                                 ),
                                               ),
                                             ],
+                                            onChanged: (value) => setState(
+                                                  () => _registrationType = value,
+                                            ),
+                                          ),
+
+                                          // Unified number (organization only)
+                                          if (_registrationType ==
+                                              'organization') ...[
+                                            const SizedBox(height: Spacing.md),
+                                            _fieldLabel('unified_number'.tr),
+                                            const SizedBox(height: Spacing.sm),
+                                            _textField(
+                                              controller:
+                                              _unifiedNumberController,
+                                              focusNode: _unifiedNumberFocus,
+                                              hint: 'enter_unified_number'.tr,
+                                              icon: Icons.pin_outlined,
+                                              primary: primary,
+                                              keyboardType: TextInputType.number,
+                                              textInputAction:
+                                              TextInputAction.done,
+                                              inputFormatters: [
+                                                FilteringTextInputFormatter
+                                                    .digitsOnly,
+                                              ],
+                                            ),
+                                          ],
+                                        ] else ...[
+                                          _fieldLabel('choose_account_type'.tr),
+                                          const SizedBox(height: Spacing.xs),
+                                          Text(
+                                            'provider_upgrade_subtitle'.tr,
+                                            style: AppTypography.caption.copyWith(
+                                              color: const Color(0xFF6B7280),
+                                            ),
+                                          ),
+                                          const SizedBox(height: Spacing.md),
+                                          const ProviderIdentityForm(),
+                                          const SizedBox(height: Spacing.md),
+                                        ],
+
+                                        // Applied referral code (read-only confirmation, only when auto-filled via link)
+                                        if (_referCodeController
+                                            .text
+                                            .isNotEmpty) ...[
+                                          const SizedBox(height: Spacing.md),
+                                          _fieldLabel('applied_referral_code'.tr),
+                                          const SizedBox(height: Spacing.sm),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: FieldSpec.padding,
+                                              vertical: FieldSpec.padding,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFF0FDF4),
+                                              borderRadius: BorderRadius.circular(
+                                                FieldSpec.radius,
+                                              ),
+                                              border: Border.all(
+                                                color: const Color(0xFF86EFAC),
+                                              ),
+                                            ),
+                                            child: Row(
+                                              children: [
+                                                const Icon(
+                                                  Icons.check_circle,
+                                                  color: Color(0xFF16A34A),
+                                                  size: IconSpec.small,
+                                                ),
+                                                const SizedBox(width: Spacing.sm),
+                                                Expanded(
+                                                  child: Text(
+                                                    _referCodeController.text,
+                                                    style: AppTypography.bodyBold
+                                                        .copyWith(
+                                                      color: const Color(
+                                                        0xFF15803D,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+
+                                        const SizedBox(height: Spacing.lg),
+
+                                        // Terms
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: Spacing.md,
+                                            vertical: Spacing.md,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFF9FAFB),
+                                            borderRadius: BorderRadius.circular(
+                                              AppRadius.medium,
+                                            ),
+                                            border: Border.all(
+                                              color: const Color(0xFFE5E7EB),
+                                            ),
+                                          ),
+                                          child: ConditionCheckBox(
+                                            authController: authController,
+                                          ),
+                                        ),
+                                        const SizedBox(height: Spacing.lg),
+
+                                        // Register button
+                                        DSPrimaryButton(
+                                          label: 'sign_up'.tr,
+                                          loading: authController.isLoading,
+                                          onPressed: authController.acceptTerms
+                                              ? () => _register(authController)
+                                              : null,
+                                        ),
+                                        const SizedBox(height: Spacing.md),
+
+                                        // Sign in link — low-emphasis text button
+                                        // so it doesn't compete with the primary
+                                        // "Sign Up" action directly above it.
+                                        Center(
+                                          child: TextButton(
+                                            onPressed: () => Get.toNamed(
+                                              RouteHelper.getSignInRoute(
+                                                RouteHelper.signUp,
+                                              ),
+                                            ),
+                                            style: TextButton.styleFrom(
+                                              foregroundColor: primary,
+                                              padding: const EdgeInsets.symmetric(
+                                                horizontal: Spacing.md,
+                                                vertical: Spacing.sm,
+                                              ),
+                                              minimumSize: Size.zero,
+                                              tapTargetSize: MaterialTapTargetSize
+                                                  .shrinkWrap,
+                                            ),
+                                            child: Text(
+                                              'already_have_account'.tr,
+                                              style: AppTypography.smallBold
+                                                  .copyWith(color: primary),
+                                            ),
                                           ),
                                         ),
                                       ],
-
-                                      const SizedBox(height: Spacing.lg),
-
-                                      // Terms
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: Spacing.md,
-                                          vertical: Spacing.md,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFFF9FAFB),
-                                          borderRadius: BorderRadius.circular(
-                                            AppRadius.medium,
-                                          ),
-                                          border: Border.all(
-                                            color: const Color(0xFFE5E7EB),
-                                          ),
-                                        ),
-                                        child: ConditionCheckBox(
-                                          authController: authController,
-                                        ),
-                                      ),
-                                      const SizedBox(height: Spacing.lg),
-
-                                      // Register button
-                                      DSPrimaryButton(
-                                        label: 'sign_up'.tr,
-                                        loading: authController.isLoading,
-                                        onPressed: authController.acceptTerms
-                                            ? () => _register(authController)
-                                            : null,
-                                      ),
-                                      const SizedBox(height: Spacing.md),
-
-                                      // Sign in link — low-emphasis text button
-                                      // so it doesn't compete with the primary
-                                      // "Sign Up" action directly above it.
-                                      Center(
-                                        child: TextButton(
-                                          onPressed: () => Get.toNamed(
-                                            RouteHelper.getSignInRoute(
-                                              RouteHelper.signUp,
-                                            ),
-                                          ),
-                                          style: TextButton.styleFrom(
-                                            foregroundColor: primary,
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: Spacing.md,
-                                              vertical: Spacing.sm,
-                                            ),
-                                            minimumSize: Size.zero,
-                                            tapTargetSize: MaterialTapTargetSize
-                                                .shrinkWrap,
-                                          ),
-                                          child: Text(
-                                            'already_have_account'.tr,
-                                            style: AppTypography.smallBold
-                                                .copyWith(color: primary),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    );
-                  },
+                      );
+                    },
+                  ),
                 ),
-              ),
-            ],
-          );
-        },
-      ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -739,10 +715,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
       showCustomSnackBar('phone_9_digits_error'.tr);
       return;
     }
-    if (_selectedUserType?.isEmpty ?? true) {
-      showCustomSnackBar('please_select_user_type'.tr);
-      return;
-    }
     if (_isReferralSignUp) {
       // نفس رسالة/شرط ServiceOfferController._validateEntityIdentity() —
       // نكرره هنا مسبقًا كي لا يُنشأ حساب مصادَق (تسجيل + تحقق OTP) دون بيانات
@@ -779,7 +751,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
       // استهلاكها في verification_screen.dart)، وتُستهلَك مرة واحدة فتلقائيًا
       // لا تؤثر على أي تسجيل لاحق.
       authController.setPendingPostAuthRedirect(
-        () => const _ReferralIdentitySubmitGate(),
+            () => const _ReferralIdentitySubmitGate(),
       );
     }
 
@@ -822,7 +794,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
           // verification_screen.dart (التي لن تُفتَح إطلاقاً بهذا المسار).
           authController.consumePendingPostAuthRedirect();
           Get.offAll(
-            () => const RootFallbackScope(child: _ReferralIdentitySubmitGate()),
+                () => const RootFallbackScope(child: _ReferralIdentitySubmitGate()),
           );
         } else {
           Get.toNamed(RouteHelper.getAccessLocationRoute(RouteHelper.signUp));

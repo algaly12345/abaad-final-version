@@ -11,6 +11,7 @@ import 'package:abaad_flutter/core/routes/route_helper.dart';
 import 'package:abaad_flutter/shared/widgets/custom_snackbar.dart';
 //import 'package:awesome_dialog/awesome_dialog.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
@@ -159,9 +160,9 @@ class UserController extends GetxController implements GetxService {
   // }
 
   Future<ResponseModel> updateUserInfo(
-    UserInfoModel updateUserModel,
-    String token,
-  ) async {
+      UserInfoModel updateUserModel,
+      String token,
+      ) async {
     _isLoading = true;
     update();
 
@@ -203,20 +204,45 @@ class UserController extends GetxController implements GetxService {
     _pickedFile = null;
   }
 
+
   Future removeUser() async {
     _isLoading = true;
     update();
-    Response? response;
 
-    if (response?.statusCode == 200) {
-      showCustomSnackBar('your_account_remove_successfully'.tr);
+    Response response = await userRepo.removeAccount();
+
+    _isLoading = false;
+    update();
+
+    if (response.statusCode == 200) {
+      showCustomSnackBar('your_account_remove_successfully'.tr, isError: false);
       Get.find<AuthController>().clearSharedData();
       Get.offAllNamed(RouteHelper.getSignInRoute(RouteHelper.splash));
     } else {
       Get.back();
-      ApiChecker.checkApi(response ?? Response(), showToaster: true);
+      // 409 = للحساب عقارات أو عروض، فنعرض رسالة السيرفر كما هي.
+      String message = 'something_went_wrong'.tr;
+      final body = response.body;
+      if (body is Map && body['errors'] is List && (body['errors'] as List).isNotEmpty) {
+        message = (body['errors'][0]['message'] ?? message).toString();
+      }
+      showCustomSnackBar(message);
     }
   }
+  // Future removeUser() async {
+  //   _isLoading = true;
+  //   update();
+  //   Response? response;
+  //
+  //   if (response?.statusCode == 200) {
+  //     showCustomSnackBar('your_account_remove_successfully'.tr);
+  //     Get.find<AuthController>().clearSharedData();
+  //     Get.offAllNamed(RouteHelper.getSignInRoute(RouteHelper.splash));
+  //   } else {
+  //     Get.back();
+  //     ApiChecker.checkApi(response ?? Response(), showToaster: true);
+  //   }
+  // }
 
   void updateUserWithNewData(Userinfo user) {
     _userInfoModel?.userinfo = user;
@@ -326,6 +352,61 @@ class UserController extends GetxController implements GetxService {
   var random = ''.obs;
   int? codeStatus;
 
+  /// يمنع تداخل طلبات فحص حالة نفاذ (المؤقت كل 5 ثوانٍ قد يسبق رد الطلب السابق).
+  bool _checkingNafath = false;
+
+  // ---------------------------------------------------------------------
+  // رقم رخصة فال
+  // ---------------------------------------------------------------------
+
+  /// رقم رخصة فال من الحساب: users ثم userinfo ثم agent (السيرفر قد يملأ أحدها فقط).
+  String get falLicenseNumber {
+    final m = _userInfoModel;
+    for (final v in [m?.falLicenseNumber, m?.userinfo?.falLicenseNumber, m?.agent?.falLicenseNumber]) {
+      final t = (v ?? '').trim();
+      if (t.isNotEmpty && t != 'null') return t;
+    }
+    return '';
+  }
+
+  /// يحفظ رقم فال في الحساب (users + agents) عبر POST /api/v1/customer/update-fal.
+  /// يرجع null عند النجاح، أو رسالة الخطأ.
+  Future<String?> updateFalLicense(String fal) async {
+    try {
+      final response = await userRepo.apiClient.postData(
+        '/api/v1/customer/update-fal',
+        {'fal_license_number': fal},
+      );
+      if (response.statusCode == 200) {
+        await getUserInfo();
+        return null;
+      }
+      final body = response.body;
+      if (body is Map && body['errors'] is List && (body['errors'] as List).isNotEmpty) {
+        return (body['errors'][0]['message'] ?? 'fal_save_failed'.tr).toString();
+      }
+      return 'fal_save_failed'.tr;
+    } catch (_) {
+      return 'fal_save_failed'.tr;
+    }
+  }
+
+  /// إن لم يكن للحساب رقم رخصة فال تظهر نافذة إجبارية لإدخاله.
+  /// تُستدعى بعد نجاح نفاذ، وقبل فتح شاشة الترخيص عند "أضف إعلان عقاري".
+  /// ترجع true إذا أصبح للحساب رقم فال.
+  /// [alreadyChecked]: البيانات جُلبت للتو من السيرفر (لا حاجة لطلب آخر).
+  Future<bool> ensureFalLicense({bool refresh = true, bool alreadyChecked = false}) async {
+    if (!alreadyChecked) {
+      if (refresh || _userInfoModel == null) await getUserInfo();
+      // البيانات المخزّنة قد تكون قديمة: تأكد من السيرفر قبل إظهار النافذة
+      if (falLicenseNumber.isEmpty && !refresh) await getUserInfo();
+    }
+    if (falLicenseNumber.isNotEmpty) return true;
+    if (Get.isDialogOpen ?? false) return false; // نافذة أخرى مفتوحة بالفعل
+    await Get.dialog(const _FalRequiredDialog(), barrierDismissible: false);
+    return falLicenseNumber.isNotEmpty;
+  }
+
   // void validateNafath(String idNumber,BuildContext context) async {
   //   _isLoading = true;
   //   update();
@@ -390,10 +471,10 @@ class UserController extends GetxController implements GetxService {
   //
 
   Future<void> validateNafath(
-    String idNumber,
-    BuildContext context, {
-    VoidCallback? onVerified,
-  }) async {
+      String idNumber,
+      BuildContext context, {
+        VoidCallback? onVerified,
+      }) async {
     _isLoading = true;
     update();
     try {
@@ -441,16 +522,23 @@ class UserController extends GetxController implements GetxService {
 
   // تعديل checkRequestStatus لإرجاع bool
   Future<bool> checkRequestStatus(
-    String nationalId,
-    String transId,
-    String random, {
-    VoidCallback? onVerified,
-  }) async {
-    final response = await userRepo?.checkRequestStatus(
-      nationalId,
-      transId,
-      random,
-    );
+      String nationalId,
+      String transId,
+      String random, {
+        VoidCallback? onVerified,
+      }) async {
+    if (_checkingNafath) return false; // طلب سابق ما زال قيد التنفيذ
+    _checkingNafath = true;
+    final Response? response;
+    try {
+      response = await userRepo?.checkRequestStatus(
+        nationalId,
+        transId,
+        random,
+      );
+    } finally {
+      _checkingNafath = false;
+    }
 
     if (response?.statusCode == 200) {
       if (onVerified != null) {
@@ -461,10 +549,16 @@ class UserController extends GetxController implements GetxService {
         Get.offAllNamed(RouteHelper.getInitialRoute());
         showCustomSnackBar('registration_successful'.tr, isError: false);
       }
+      // بعد إغلاق نافذة نفاذ والانتقال: تحقق من رقم رخصة فال (إجباري إن كان ناقصًا)
+      Future.delayed(const Duration(milliseconds: 900), ensureFalLicense);
       return true;
     } else {
-      final errorMessage = response?.body['message']['message'].toString();
-      showCustomSnackBar(errorMessage ?? 'حدث خطأ');
+      // أثناء الانتظار (لم يوافق المستخدم بعد) لا نعرض رسالة خطأ كل 5 ثوانٍ
+      if (response?.statusCode != 400) {
+        final body = response?.body;
+        final errorMessage = (body is Map && body['message'] is Map) ? body['message']['message']?.toString() : null;
+        showCustomSnackBar(errorMessage ?? 'حدث خطأ');
+      }
       return false;
     }
   }
@@ -489,12 +583,12 @@ class UserController extends GetxController implements GetxService {
   //
 
   void showVerificationDialogAuto(
-    BuildContext context,
-    String idNumber,
-    String transId,
-    String random, {
-    VoidCallback? onVerified,
-  }) {
+      BuildContext context,
+      String idNumber,
+      String transId,
+      String random, {
+        VoidCallback? onVerified,
+      }) {
     int countdown = 60; // الوقت بالثواني
     Timer? timerCountdown;
     Timer? timerRequest;
@@ -523,8 +617,8 @@ class UserController extends GetxController implements GetxService {
             // بدء إرسال الطلب كل 5 ثواني
             if (timerRequest == null) {
               timerRequest = Timer.periodic(const Duration(seconds: 5), (
-                t,
-              ) async {
+                  t,
+                  ) async {
                 bool success = await checkRequestStatus(
                   idNumber,
                   transId,
@@ -618,5 +712,154 @@ class UserController extends GetxController implements GetxService {
       timerCountdown?.cancel();
       timerRequest?.cancel();
     });
+  }
+
+
+
+
+}
+
+
+// ===========================================================================
+// نافذة إجبارية: إدخال رقم رخصة فال بعد التوثيق بنفاذ
+// ===========================================================================
+
+class _FalRequiredDialog extends StatefulWidget {
+  const _FalRequiredDialog();
+
+  @override
+  State<_FalRequiredDialog> createState() => _FalRequiredDialogState();
+}
+
+class _FalRequiredDialogState extends State<_FalRequiredDialog> {
+  static const Color _brand = Color(0xFF2E6DA4);
+  static const Color _danger = Color(0xFFDC2626);
+  static const String _font = 'IBMPlexSansArabic';
+
+  final TextEditingController _fal = TextEditingController();
+  bool _saving = false;
+  String? _error;
+
+  TextStyle _ts(double size, {FontWeight w = FontWeight.w500, Color c = const Color(0xFF1B2433), double h = 1.5}) =>
+      TextStyle(fontFamily: _font, fontSize: size, fontWeight: w, color: c, height: h);
+
+  @override
+  void dispose() {
+    _fal.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final v = _fal.text.trim();
+    if (v.length < 5) {
+      setState(() => _error = 'fal_invalid'.tr);
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final err = await Get.find<UserController>().updateFalLicense(v);
+    if (!mounted) return;
+    if (err == null) {
+      Get.back();
+      showCustomSnackBar('fal_saved'.tr, isError: false);
+    } else {
+      setState(() {
+        _saving = false;
+        _error = err;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false, // إجباري: لا يُغلق بزر الرجوع
+      child: Dialog(
+        backgroundColor: Colors.white,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 22),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 62,
+                  height: 62,
+                  decoration: BoxDecoration(color: _brand.withValues(alpha: 0.1), shape: BoxShape.circle),
+                  child: const Icon(Icons.workspace_premium_rounded, color: _brand, size: 32),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text('fal_required_title'.tr,
+                  textAlign: TextAlign.center, style: _ts(17, w: FontWeight.w700, h: 1.35)),
+              const SizedBox(height: 6),
+              Text('fal_required_desc'.tr,
+                  textAlign: TextAlign.center, style: _ts(13, c: const Color(0xFF6B7280), h: 1.7)),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _fal,
+                enabled: !_saving,
+                autofocus: true,
+                keyboardType: TextInputType.number,
+                textAlign: TextAlign.center,
+                textDirection: TextDirection.ltr,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(20)],
+                style: _ts(18, w: FontWeight.w700, h: 1.2).copyWith(letterSpacing: 1.5),
+                onChanged: (_) {
+                  if (_error != null) setState(() => _error = null);
+                },
+                onSubmitted: (_) => _save(),
+                decoration: InputDecoration(
+                  hintText: 'fal_hint'.tr,
+                  hintStyle: _ts(14, c: const Color(0xFF9CA3AF), h: 1.2),
+                  filled: true,
+                  fillColor: const Color(0xFFF7F9FC),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(color: _error == null ? const Color(0xFFE3E8EF) : _danger),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(color: _error == null ? _brand : _danger, width: 1.5),
+                  ),
+                  disabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: Color(0xFFE3E8EF)),
+                  ),
+                ),
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 6),
+                Text(_error!, textAlign: TextAlign.center, style: _ts(12, c: _danger, h: 1.4)),
+              ],
+              const SizedBox(height: 16),
+              SizedBox(
+                height: 50,
+                child: ElevatedButton(
+                  onPressed: _saving ? null : _save,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _brand,
+                    disabledBackgroundColor: _brand.withValues(alpha: 0.6),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  child: _saving
+                      ? const SizedBox(
+                      width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
+                      : Text('fal_save'.tr, style: _ts(15, w: FontWeight.w700, c: Colors.white, h: 1.2)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

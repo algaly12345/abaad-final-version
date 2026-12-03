@@ -439,31 +439,93 @@ class EstateController extends GetxController implements GetxService {
     _isLoading = true;
     update();
 
-    Response response = await estateRepo.addEstate(estateBody);
+    try {
+      Response response = await estateRepo.addEstate(estateBody);
 
-    _pickPlaned.clear();
-
-    if (response.statusCode == 200) {
-      // 🔹 نقل قراءة estate_id لجوّه شرط النجاح — كان الكود بيحاول يقراها
-      // فورًا بعد الرد مباشرة، حتى لو الطلب فشل (response.body كانت null
-      // في الحالة دي)، وهو السبب الحقيقي للكراش.
-      final String estateIdStr = (response.body?["estate_id"] ?? "0").toString();
-      await prefs.setString('estate_id', estateIdStr);
-
-      _isLoading = false;
       _pickPlaned.clear();
-      _pickedIdentities.clear();
-      _categoryIndex = 0;
 
-      int estateId = int.tryParse(estateIdStr) ?? 0;
-      Get.offNamed(RouteHelper.getUploadRoute(estateId));
-    } else {
-      ApiChecker.checkApi(response, showToaster: true);
-      print("🔴 Error Body: ${response.statusText}");
-      print("🔴 Error Body2: ${response.statusCode}");
+      if (response.statusCode == 200) {
+        final String estateIdStr = (response.body?["estate_id"] ?? "0").toString();
+        await prefs.setString('estate_id', estateIdStr);
+
+        _isLoading = false;
+        _pickPlaned.clear();
+        _pickedIdentities.clear();
+        _categoryIndex = 0;
+
+        int estateId = int.tryParse(estateIdStr) ?? 0;
+        Get.offNamed(RouteHelper.getUploadRoute(estateId));
+      } else {
+        _logAddEstateError(response, estateBody);
+
+        // رسالة الخادم الحقيقية للمستخدم إن وُجدت
+        final String? serverMessage = _serverErrorMessage(response.body);
+        if (serverMessage != null && serverMessage.isNotEmpty) {
+          showCustomSnackBar(serverMessage);
+        } else {
+          ApiChecker.checkApi(response, showToaster: true);
+        }
+      }
+    } catch (e, stackTrace) {
+      debugPrint('🔴 addEstate exception: $e');
+      debugPrint('$stackTrace');
+      showCustomSnackBar(e.toString());
     }
+
     _isLoading = false;
     update();
+  }
+
+  /// يطبع كل ما يلزم لمعرفة سبب فشل إضافة العقار.
+  void _logAddEstateError(Response response, EstateBody body) {
+    debugPrint('════════════ 🔴 addEstate failed ════════════');
+    debugPrint('🔴 Status code : ${response.statusCode}');
+    debugPrint('🔴 Status text : ${response.statusText}');
+    debugPrint('🔴 URL         : ${response.request?.url}');
+
+    // رد الخادم كاملًا، منسّقًا إن كان JSON
+    String bodyText;
+    try {
+      bodyText = const JsonEncoder.withIndent('  ').convert(response.body);
+    } catch (_) {
+      bodyText = response.bodyString ?? '${response.body}';
+    }
+    debugPrint('🔴 Response body:');
+    _printLong(bodyText);
+
+    // البيانات التي أُرسلت
+    try {
+      debugPrint('🔴 Sent body:');
+      _printLong(const JsonEncoder.withIndent('  ').convert(body.toJson()));
+    } catch (_) {}
+    debugPrint('═════════════════════════════════════════════');
+  }
+
+  /// يستخرج رسالة الخطأ من الأشكال التي يرجعها الخادم:
+  /// {message, error} أو {errors: [{code, message}]} أو {errors: {field: [..]}}
+  String? _serverErrorMessage(dynamic body) {
+    if (body is! Map) return null;
+    final errors = body['errors'];
+    if (errors is List && errors.isNotEmpty) {
+      final first = errors.first;
+      if (first is Map && first['message'] != null) return first['message'].toString();
+    }
+    if (errors is Map && errors.isNotEmpty) {
+      final first = errors.values.first;
+      return first is List && first.isNotEmpty ? first.first.toString() : first.toString();
+    }
+    final error = body['error'];
+    final message = body['message'];
+    if (message != null && error != null) return '$message: $error';
+    return (message ?? error)?.toString();
+  }
+
+  /// debugPrint يقطع النصوص الطويلة، فنطبعها على أجزاء.
+  void _printLong(String text) {
+    const int chunk = 800;
+    for (int i = 0; i < text.length; i += chunk) {
+      debugPrint(text.substring(i, i + chunk > text.length ? text.length : i + chunk));
+    }
   }
 
 
@@ -661,49 +723,60 @@ class EstateController extends GetxController implements GetxService {
   //   }
   // }
   String licenseVerificationMessage = '';
+
+  /// يتحقق من رخصة الإعلان عبر /api/v1/estate/check-license.
+  /// يرجع true عند النجاح، وعند الفشل يضع سبب الرفض في licenseVerificationMessage:
+  ///   409 إعلان مكرر · 422 رفض الهيئة (رسالتها كما هي) · 502/503 مشكلة في خدمة الهيئة.
   Future<bool> verifyLicense(String licenseNumber, String advertiserNumber, int type) async {
+    licenseVerificationMessage = '';
     try {
-      final response = await estateRepo.verifyLicense(licenseNumber, advertiserNumber, type);
+      final Response response = await estateRepo.verifyLicense(licenseNumber, advertiserNumber, type);
+      final dynamic body = response.body;
+      final Map<String, dynamic> json =
+      body is Map ? Map<String, dynamic>.from(body) : <String, dynamic>{};
+      final String serverMessage = (json['message'] ?? '').toString().trim();
 
-      if (response.statusCode == 200) {
-        if (response.body['success'] == true) {
-          Map<String, dynamic> fullResponse = response.body;
+      if (response.statusCode == 200 && json['success'] == true) {
+        licenseData = json['data'] is Map ? Map<String, dynamic>.from(json['data']) : {};
 
+        final SharedPreferences prefs = await SharedPreferences.getInstance();
+        await prefs.setString('license_data', jsonEncode(licenseData));
+        await prefs.setString('license_data2', jsonEncode(json['data2']));
+        await prefs.setString('license_borders', jsonEncode(json['data2']));
+        await prefs.setString('license_data3', jsonEncode(json['data3']));
 
-          licenseData = response.body['data'];
-          var licenseBorders = response.body['data2'];
-
-          SharedPreferences prefs = await SharedPreferences.getInstance();
-
-          await prefs.setString('license_data', jsonEncode(licenseData));
-          await prefs.setString('license_data2', jsonEncode(response.body['data2']));
-          await prefs.setString('license_borders', jsonEncode(licenseBorders));
-          await prefs.setString('license_data3', jsonEncode(response.body['data3']));
-
-          licenseVerificationMessage = response.body['message'] ?? 'تم التحقق من الترخيص بنجاح';
-
-          return true;
-        }
-        else if (response.statusCode == 409) {
-          // 💥 إعلان مكرر
-          licenseVerificationMessage = response.body['message'] ?? 'الإعلان موجود مسبقاً';
-          return false;
-        }else {
-          licenseVerificationMessage = response.body['message'] ?? 'رقم الترخيص غير صالح';
-          return false;
-        }
-      } else {
-        licenseVerificationMessage = '  ${response.body['message']}';
-        return false;
+        licenseVerificationMessage =
+        serverMessage.isNotEmpty ? serverMessage : 'تم التحقق من الترخيص بنجاح';
+        return true;
       }
+
+      switch (response.statusCode) {
+        case 409: // إعلان مكرر
+          licenseVerificationMessage =
+          serverMessage.isNotEmpty ? serverMessage : 'الإعلان موجود مسبقاً برقم الترخيص هذا.';
+          break;
+        case 401: // انتهت الجلسة
+          ApiChecker.checkApi(response, showToaster: false);
+          licenseVerificationMessage = 'انتهت الجلسة، سجّل الدخول مرة أخرى.';
+          break;
+        case 502:
+        case 503:
+          licenseVerificationMessage = serverMessage.isNotEmpty
+              ? serverMessage
+              : 'تعذّر الاتصال بخدمة الهيئة العامة للعقار. حاول بعد قليل.';
+          break;
+        default: // 400/422 رفض الهيئة، أو أي خطأ آخر
+          licenseVerificationMessage =
+          serverMessage.isNotEmpty ? serverMessage : 'رقم الترخيص غير صالح أو لا يطابق رقم المعلن.';
+      }
+      debugPrint('🔴 verifyLicense [${response.statusCode}]: $licenseVerificationMessage');
+      return false;
     } catch (e) {
-      //licenseVerificationMessage = 'حدث خطأ أثناء التحقق: ${!response.body}';
+      debugPrint('🔴 verifyLicense exception: $e');
+      licenseVerificationMessage = 'تعذّر التحقق من الرخصة، تحقق من الاتصال وحاول مرة أخرى.';
       return false;
     }
   }
-
-
-
 
   Future<bool> validateAdvertisement({
     required String adLicenseNumber,

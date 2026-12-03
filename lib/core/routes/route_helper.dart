@@ -324,6 +324,8 @@ class RouteHelper {
         fromHome: Get.parameters['page'] == 'home',
         route: "null",
         pageIndex: 0,
+
+
       ),
     ),
     GetPage(name: support, page: () => SupportScreen()),

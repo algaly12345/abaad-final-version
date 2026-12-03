@@ -19,6 +19,96 @@ List<Estate> parseMapEstatesInBackground(String body) {
   return EstateModel.fromJson(decoded).estates ?? <Estate>[];
 }
 
+/// [فلتر] شروط البحث التي يختارها المستخدم في شاشة الفلتر.
+///
+/// القيم التي تُرسل للخادم (city / district / type) دائمًا بالعربي لأنها
+/// كذلك في قاعدة البيانات، أما حقول *Label فهي للعرض فقط بلغة التطبيق.
+class EstateFilter {
+  const EstateFilter({
+    this.type = '',
+    this.categoryId = 0,
+    this.categoryIndex = 0,
+    this.categoryLabel = '',
+    this.zoneId = 0,
+    this.zoneIndex = 0,
+    this.zoneLabel = '',
+    this.city = '',
+    this.cityLabel = '',
+    this.district = '',
+    this.districtLabel = '',
+    this.space = 0,
+    this.virtualTour = false,
+    this.withOffers = false,
+  });
+
+  /// '' = الكل، أو 'بيع' / 'إيجار'
+  final String type;
+  final int categoryId;
+  final int categoryIndex;
+  final String categoryLabel;
+  final int zoneId;
+  final int zoneIndex;
+  final String zoneLabel;
+  final String city;
+  final String cityLabel;
+  final String district;
+  final String districtLabel;
+  final int space;
+  final bool virtualTour;
+  final bool withOffers;
+
+  bool get hasZone => zoneId != 0;
+  bool get hasCity => city.isNotEmpty;
+  bool get hasDistrict => district.isNotEmpty;
+  bool get hasCategory => categoryId != 0;
+
+  /// عدد الشروط المفعّلة (للشارة على زر الفلتر).
+  int get activeCount => [
+    type.isNotEmpty,
+    hasCategory,
+    hasZone,
+    hasCity,
+    hasDistrict,
+    space > 0,
+    virtualTour,
+    withOffers,
+  ].where((v) => v).length;
+
+  EstateFilter copyWith({
+    String? type,
+    int? categoryId,
+    int? categoryIndex,
+    String? categoryLabel,
+    int? zoneId,
+    int? zoneIndex,
+    String? zoneLabel,
+    String? city,
+    String? cityLabel,
+    String? district,
+    String? districtLabel,
+    int? space,
+    bool? virtualTour,
+    bool? withOffers,
+  }) {
+    return EstateFilter(
+      type: type ?? this.type,
+      categoryId: categoryId ?? this.categoryId,
+      categoryIndex: categoryIndex ?? this.categoryIndex,
+      categoryLabel: categoryLabel ?? this.categoryLabel,
+      zoneId: zoneId ?? this.zoneId,
+      zoneIndex: zoneIndex ?? this.zoneIndex,
+      zoneLabel: zoneLabel ?? this.zoneLabel,
+      city: city ?? this.city,
+      cityLabel: cityLabel ?? this.cityLabel,
+      district: district ?? this.district,
+      districtLabel: districtLabel ?? this.districtLabel,
+      space: space ?? this.space,
+      virtualTour: virtualTour ?? this.virtualTour,
+      withOffers: withOffers ?? this.withOffers,
+    );
+  }
+}
+
 class _MapCacheEntry {
   final List<Estate> estates;
   final DateTime time;
@@ -476,6 +566,102 @@ class CategoryController extends GetxController implements GetxService {
 
   String getNameCityIndex() {
     return _nameCityIndex;
+  }
+
+  // ======================= [فلتر] نتائج الفلتر =======================
+  // قائمة مستقلة عن categoryProductList حتى لا تتغيّر قائمة الصفحة الرئيسية
+  // عند البحث من شاشة النتائج.
+
+  List<Estate> _filterResults = [];
+  List<Estate> get filterResults => _filterResults;
+
+  EstateFilter? _activeFilter;
+  EstateFilter? get activeFilter => _activeFilter;
+
+  bool _isFilterLoading = false;
+  bool get isFilterLoading => _isFilterLoading;
+
+  bool _isFilterPaginating = false;
+  bool get isFilterPaginating => _isFilterPaginating;
+
+  bool _isFilterLastPage = false;
+  bool get isFilterLastPage => _isFilterLastPage;
+
+  int? _filterTotal;
+  int? get filterTotal => _filterTotal;
+
+  int _filterPage = 1;
+  int _filterRequestId = 0;
+
+  /// [reload] = true لبحث جديد، و false لتحميل الصفحة التالية.
+  Future<void> getFilterResults(EstateFilter filter, {bool reload = false}) async {
+    if (reload) {
+      _activeFilter = filter;
+      _filterResults = [];
+      _filterPage = 1;
+      _filterTotal = null;
+      _isFilterLastPage = false;
+      _isFilterPaginating = false;
+    } else if (_isFilterLoading || _isFilterPaginating || _isFilterLastPage) {
+      return;
+    }
+
+    final int requestId = ++_filterRequestId;
+    final int page = _filterPage;
+    if (page == 1) {
+      _isFilterLoading = true;
+    } else {
+      _isFilterPaginating = true;
+    }
+    update();
+
+    Response response;
+    try {
+      response = await categoryRepo.getCategoryProductList(
+        filter.zoneId,
+        filter.categoryId.toString(),
+        0,
+        filter.city.isEmpty ? '0' : filter.city,
+        filter.district.isEmpty ? '0' : filter.district,
+        filter.space.toString(),
+        '0',
+        _limit,
+        // الخادم يستخدم offset كرقم صفحة (paginate(..., 'page', $offset))،
+        // فنرسل رقم الصفحة لا عدد العناصر المتخطّاة.
+        page,
+        filter.virtualTour ? 1 : 0,
+        filter.withOffers ? 1 : 0,
+        filter.type,
+      );
+    } catch (_) {
+      if (requestId == _filterRequestId) {
+        _isFilterLoading = false;
+        _isFilterPaginating = false;
+        update();
+      }
+      return;
+    }
+
+    // المستخدم غيّر الفلتر أثناء الانتظار → هذا رد قديم.
+    if (requestId != _filterRequestId) return;
+
+    if (response.statusCode == 200) {
+      final EstateModel model = EstateModel.fromJson(response.body);
+      final List<Estate> newData = model.estates ?? <Estate>[];
+      _filterResults = page == 1 ? newData : [..._filterResults, ...newData];
+      _filterTotal = model.totalSize ?? _filterTotal;
+      if (newData.length < _limit) {
+        _isFilterLastPage = true;
+      } else {
+        _filterPage = page + 1;
+      }
+    } else {
+      ApiChecker.checkApi(response, showToaster: true);
+    }
+
+    _isFilterLoading = false;
+    _isFilterPaginating = false;
+    update();
   }
 
   // ============================ الخريطة ============================

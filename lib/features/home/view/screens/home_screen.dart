@@ -234,7 +234,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
-                        "عقارات متاحة",
+                        'home_available_estates'.tr,
                         style: robotoRegular.copyWith(
                           fontSize: 11,
                           color: Colors.grey[500],
@@ -245,7 +245,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         (selectedZoneName != null &&
                             selectedZoneName!.isNotEmpty)
                             ? selectedZoneName!
-                            : "جميع المناطق",
+                            : 'home_all_zones'.tr,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: robotoBold.copyWith(
@@ -415,9 +415,15 @@ class _HomeScreenState extends State<HomeScreen> {
       bool isArabic,
       CategoryController categoryController,
       ) {
-    final options = isArabic
-        ? [('', 'الكل'), ('بيع', 'بيع'), ('إيجار', 'إيجار')]
-        : [('', 'All'), ('Sale', 'Sale'), ('Rent', 'Rent')];
+    // القيمة الأولى هي ما يُرسل للخادم، وهي نفس القيمة المحفوظة في قاعدة
+    // البيانات (advertisement_type = 'بيع' / 'إيجار') في كل اللغات.
+    // كانت النسخة الإنجليزية ترسل 'Sale' و 'Rent' فلا تطابق أي عقار.
+    // الترجمة للنص الظاهر فقط.
+    final options = [
+      ('', 'map_type_all'.tr),
+      ('بيع', 'map_type_sale'.tr),
+      ('إيجار', 'map_type_rent'.tr),
+    ];
 
     return Row(
       children: options.map((opt) {

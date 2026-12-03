@@ -212,40 +212,40 @@ class _VerificationScreenState extends State<VerificationScreen> {
                       // ── Verify button ─────────────────────────────────────
                       authController.verificationCode.length == 4
                           ? authController.isLoading
-                              ? const Center(child: CircularProgressIndicator())
-                              : CustomButton(
-                                  margin: EdgeInsets.zero,
-                                  height: 54,
-                                  radius: 16,
-                                  buttonText: 'verify'.tr,
-                                  onPressed: () => _verify(authController),
-                                )
+                          ? const Center(child: CircularProgressIndicator())
+                          : CustomButton(
+                        margin: EdgeInsets.zero,
+                        height: 54,
+                        radius: 16,
+                        buttonText: 'verify'.tr,
+                        onPressed: () => _verify(authController),
+                      )
                           : Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 4),
-                              child: SizedBox(
-                                height: 54,
-                                child: OutlinedButton(
-                                  onPressed: null,
-                                  style: OutlinedButton.styleFrom(
-                                    minimumSize: const Size(double.infinity, 54),
-                                    disabledForegroundColor:
-                                        Colors.grey.shade400,
-                                    side: BorderSide(
-                                        color: Colors.grey.shade200),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(16),
-                                    ),
-                                  ),
-                                  child: Text(
-                                    'verify'.tr,
-                                    style: robotoMedium.copyWith(
-                                      fontSize: 15,
-                                      color: Colors.grey.shade400,
-                                    ),
-                                  ),
-                                ),
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: SizedBox(
+                          height: 54,
+                          child: OutlinedButton(
+                            onPressed: null,
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(double.infinity, 54),
+                              disabledForegroundColor:
+                              Colors.grey.shade400,
+                              side: BorderSide(
+                                  color: Colors.grey.shade200),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
                               ),
                             ),
+                            child: Text(
+                              'verify'.tr,
+                              style: robotoMedium.copyWith(
+                                fontSize: 15,
+                                color: Colors.grey.shade400,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -325,44 +325,44 @@ class _VerificationScreenState extends State<VerificationScreen> {
         const SizedBox(width: 4),
         canResend
             ? TextButton(
-                onPressed: () => _resendCode(authController),
-                style: TextButton.styleFrom(
-                  minimumSize: Size.zero,
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                ),
-                child: Text(
-                  'resend'.tr,
-                  style: robotoMedium.copyWith(
-                    fontSize: 13,
-                    color: primary,
-                  ),
-                ),
-              )
+          onPressed: () => _resendCode(authController),
+          style: TextButton.styleFrom(
+            minimumSize: Size.zero,
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          ),
+          child: Text(
+            'resend'.tr,
+            style: robotoMedium.copyWith(
+              fontSize: 13,
+              color: primary,
+            ),
+          ),
+        )
             : Row(
-                children: [
-                  Text(
-                    '${'resend_in'.tr} ',
-                    style: robotoRegular.copyWith(
-                      fontSize: 13,
-                      color: Colors.grey.shade500,
-                    ),
-                  ),
-                  Text(
-                    '$_seconds',
-                    style: robotoBold.copyWith(
-                      fontSize: 13,
-                      color: primary,
-                    ),
-                  ),
-                  Text(
-                    ' s',
-                    style: robotoRegular.copyWith(
-                      fontSize: 13,
-                      color: Colors.grey.shade500,
-                    ),
-                  ),
-                ],
+          children: [
+            Text(
+              '${'resend_in'.tr} ',
+              style: robotoRegular.copyWith(
+                fontSize: 13,
+                color: Colors.grey.shade500,
               ),
+            ),
+            Text(
+              '$_seconds',
+              style: robotoBold.copyWith(
+                fontSize: 13,
+                color: primary,
+              ),
+            ),
+            Text(
+              ' s',
+              style: robotoRegular.copyWith(
+                fontSize: 13,
+                color: Colors.grey.shade500,
+              ),
+            ),
+          ],
+        ),
       ],
     );
   }
@@ -393,10 +393,18 @@ class _VerificationScreenState extends State<VerificationScreen> {
 
   void _verify(AuthController authController) {
     if (widget.fromSignUp) {
-      authController.verifyPhone(_number, widget.token).then((value) {
+      authController.verifyPhone(_number, widget.token).then((value) async {
         if (value.isSuccess) {
+          if (!mounted) return;
+          showCustomSnackBar(
+            value.message.isNotEmpty ? value.message : 'verified'.tr,
+            isError: false,
+          );
           _showSuccessDialog();
-          Future.delayed(const Duration(seconds: 2), () async {
+          await Future.delayed(const Duration(milliseconds: 1500));
+          // أغلق نافذة "تم التحقق" قبل الانتقال حتى لا تبقى فوق الشاشة الجديدة.
+          if (Get.isDialogOpen ?? false) Get.back();
+          try {
             // شاشة مُعلَّقة للعودة إليها بعد إتمام التسجيل (مثلاً
             // ProviderLandingScreen لزائر جديد أراد الانضمام كمزوّد قبل
             // تسجيل الدخول) — راجع AuthController.setPendingPostAuthRedirect
@@ -405,7 +413,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
             // مستخدم جديد، لا autoNavigate في LocationController كما بدا
             // ظاهريًا. null دائمًا لأي تسجيل عادي فيبقى المسار كما كان تمامًا.
             final pendingRedirect =
-                authController.consumePendingPostAuthRedirect();
+            authController.consumePendingPostAuthRedirect();
             if (pendingRedirect != null) {
               // بيانات مستخدم طازجة قبل استدعاء الإغلاق، وRootFallbackScope
               // يمنع إغلاق التطبيق بزر الرجوع — راجع نفس التعليق بـ
@@ -413,14 +421,19 @@ class _VerificationScreenState extends State<VerificationScreen> {
               await Get.find<UserController>().getUserInfo();
               Get.offAll(() => RootFallbackScope(child: pendingRedirect()));
             } else {
-              Get.offNamed(
-                RouteHelper.getAccessLocationRoute('verification'),
-              );
+              Get.find<UserController>().getUserInfo();
+              Get.offAllNamed(RouteHelper.getInitialRoute());
             }
-          });
+          } catch (e) {
+            debugPrint('verify navigation error: $e');
+            Get.offAllNamed(RouteHelper.getInitialRoute());
+          }
         } else {
           showCustomSnackBar(value.message);
         }
+      }).catchError((e) {
+        debugPrint('verifyPhone error: $e');
+        showCustomSnackBar('$e');
       });
     } else {
       authController.verifyToken(_number).then((value) {
@@ -441,7 +454,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius:
-                BorderRadius.circular(Dimensions.RADIUS_EXTRA_LARGE),
+            BorderRadius.circular(Dimensions.RADIUS_EXTRA_LARGE),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.10),

@@ -53,6 +53,11 @@ class EstateBody {
 
 
 
+  String? discountPercent;
+  String? priceAfterDiscount;
+
+
+
   EstateBody({
          this.id,
          this.address,
@@ -104,7 +109,9 @@ class EstateBody {
          this.southLimit,
          this.licenseNumber,
          this.advertiserNumber,
-         this.idType
+         this.idType,
+    this.discountPercent,
+    this.priceAfterDiscount,
 
       });
 
@@ -169,6 +176,13 @@ class EstateBody {
 
 
 
+    discountPercent = json['discountPercent'];
+    priceAfterDiscount = json['priceAfterDiscount'];
+
+
+
+
+
 
   }
 
@@ -230,6 +244,15 @@ class EstateBody {
     data['license_number'] = licenseNumber;
     data['advertiser_number'] = advertiserNumber;
     data['idType'] = idType;
+
+
+
+    data['discountPercent'] = discountPercent;
+    data['priceAfterDiscount'] = priceAfterDiscount;
+
+
+
+
 
     return data;
   }

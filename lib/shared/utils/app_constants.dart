@@ -6,7 +6,7 @@ class AppConstants {
   static final myLocation = LatLng(51.5090214, -0.1982948);
 
   static const String APP_NAME = 'Baad';
-  static const double APP_VERSION = 12.0;
+  static const double APP_VERSION = 15.0;
   static const String LOGIN_URI = '/api/v1/auth/login';
 
   static const String BASE_URL = 'https://app.abaadapp.sa';
@@ -15,6 +15,8 @@ class AppConstants {
   // ⚠️ اختبار محلي فقط — أعِده إلى app.abaadapp.sa أعلاه قبل أي رفع/بناء إنتاج.
   // static const String BASE_URL = 'http://10.108.21.222';
 
+
+  static const String CUSTOMER_DELETE_ACCOUNT_URI = '/api/v1/customer/account';
   // static const String BASE_URL = 'https://baad.arabengksa.com';
   static const String LAND_SERVICE_URL =
       'https://geoportal-st.gasgi.gov.sa/hosting/rest/services/Hosted/MOT_Layer04_View/FeatureServer/0/query?where=1%3D1&outFields=&outSR=4326&f=json';

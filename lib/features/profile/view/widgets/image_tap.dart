@@ -11,6 +11,8 @@ import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:http/http.dart' as http;
 import 'package:progress_dialog_null_safe/progress_dialog_null_safe.dart';
+
+import '../../../auth/controller/auth_controller.dart';
 class ImageTab extends StatefulWidget {
   final int index;
   Estate estate;
@@ -89,19 +91,23 @@ class _ImageTabState extends State<ImageTab> {
   Future<void> _deleteImage(String imageUrl, int id) async {
     final ProgressDialog pr = ProgressDialog(context);
     pr.style(message: 'Deleting Image...');
-
     await pr.show();
-
     try {
-      final response = await http.delete(Uri.parse('${AppConstants.BASE_URL}/api/v1/estate/delete-image/$id/$imageUrl'));
-
+      final name = imageUrl.split('/').last;
+      final response = await http.delete(
+        Uri.parse('${AppConstants.BASE_URL}/api/v1/estate/delete-image/$id/${Uri.encodeComponent(name)}'),
+        headers: {
+          'Accept': 'application/json',
+          'Authorization': 'Bearer ${Get.find<AuthController>().getUserToken()}',
+        },
+      );
       if (response.statusCode == 200) {
-        setState(() {
-          _existingImageUrls.remove(imageUrl);
-        });
+        setState(() => _existingImageUrls.remove(imageUrl));
+      } else {
+        Get.snackbar('خطأ', 'تعذر الحذف (${response.statusCode})');
       }
     } catch (e) {
-      // Handle error
+      Get.snackbar('خطأ', 'تعذر الحذف: $e');
     } finally {
       pr.hide();
     }

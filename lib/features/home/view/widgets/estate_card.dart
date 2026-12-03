@@ -6,6 +6,7 @@ import 'package:abaad_flutter/shared/utils/images.dart';
 import 'package:abaad_flutter/shared/widgets/custom_image.dart';
 import 'package:abaad_flutter/shared/widgets/custom_snackbar.dart';
 import 'package:abaad_flutter/shared/widgets/details_dilog.dart';
+import 'package:abaad_flutter/shared/widgets/estate_offer.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -24,6 +25,9 @@ class PropertyCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // [تخفيض] بيانات الخصم محسوبة مرة واحدة للبطاقة كلها
+    final EstateDiscountInfo offer = EstateDiscountInfo.of(estate);
+
     return GestureDetector(
       onTap: () => Get.dialog(DettailsDilog(estate: estate)),
       child: Container(
@@ -31,6 +35,10 @@ class PropertyCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(20),
+          // [تخفيض] إطار بلون العروض يميّز العقار المخفّض
+          border: offer.active
+              ? Border.all(color: kOfferColor.withValues(alpha: 0.6), width: 1.5)
+              : null,
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.07),
@@ -43,8 +51,8 @@ class PropertyCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildImageSection(context),
-            _buildPropertyDetails(context),
+            _buildImageSection(context, offer),
+            _buildPropertyDetails(context, offer),
             if (estate.category != "5" && estate.property != null)
               _buildPropertyFeatures(context),
             const SizedBox(height: 6),
@@ -54,7 +62,7 @@ class PropertyCard extends StatelessWidget {
     );
   }
 
-  Widget _buildImageSection(BuildContext context) {
+  Widget _buildImageSection(BuildContext context, EstateDiscountInfo offer) {
     return Stack(
       children: [
         // Main image
@@ -96,18 +104,34 @@ class PropertyCard extends StatelessWidget {
           right: 12,
           child: _buildFavoriteButton(context),
         ),
-        // Offer badge
-        if (estate.serviceOffers != null && estate.serviceOffers!.isNotEmpty)
+        // Offer badges: [تخفيض] شارة الخصم، ثم شارة عروض الخدمات
+        if (offer.active ||
+            (estate.serviceOffers != null && estate.serviceOffers!.isNotEmpty))
           Positioned(
             top: 12,
             left: 12,
-            child: _buildBadge(
-              label: "it_includes_offers".tr,
-              color: const Color(0xFFE07B2A),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (offer.active)
+                  _buildBadge(
+                    label: "خصم ${offer.percentLabel}%",
+                    color: kOfferColor,
+                  ),
+                if (offer.active &&
+                    estate.serviceOffers != null &&
+                    estate.serviceOffers!.isNotEmpty)
+                  const SizedBox(height: 6),
+                if (estate.serviceOffers != null && estate.serviceOffers!.isNotEmpty)
+                  _buildBadge(
+                    label: "it_includes_offers".tr,
+                    color: const Color(0xFFE07B2A),
+                  ),
+              ],
             ),
           ),
-        // 3D Tour badge
-        if (estate.arPath != null)
+        // 3D Tour badge — فقط إن كان للعقار رابط جولة حقيقي
+        if (estate.hasVirtualTour)
           Positioned(
             bottom: 10,
             left: 12,
@@ -217,7 +241,7 @@ class PropertyCard extends StatelessWidget {
     );
   }
 
-  Widget _buildPropertyDetails(BuildContext context) {
+  Widget _buildPropertyDetails(BuildContext context, EstateDiscountInfo offer) {
     // 🔹 موقع فعلي (حي ثم مدينة كاحتياطي) بدل تكرار العنوان بالغلط.
     final String location = [
       if ((estate.districts ?? '').isNotEmpty) estate.districts,
@@ -238,32 +262,55 @@ class PropertyCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Text(
-                    estate.categoryName == "ارض"
-                        ? formatPrice(estate.totalPrice ?? "0")
-                        : formatPrice(estate.price ?? "0"),
-                    style: TextStyle(
-                      fontFamily: 'IBMPlexSansArabic',
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                      color: Theme.of(context).primaryColor,
+              Flexible(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(
+                      // [تخفيض] مع الخصم: السعر بعد الخصم بلون العروض
+                      offer.active
+                          ? _formatAmount(offer.headlineNew)
+                          : estate.categoryName == "ارض"
+                          ? formatPrice(estate.totalPrice ?? "0")
+                          : formatPrice(estate.price ?? "0"),
+                      style: TextStyle(
+                        fontFamily: 'IBMPlexSansArabic',
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: offer.active ? kOfferColor : Theme.of(context).primaryColor,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    "currency".tr,
-                    style: TextStyle(
-                      fontFamily: 'IBMPlexSansArabic',
-                      fontSize: 12,
-                      fontWeight: FontWeight.w400,
-                      color: Colors.grey[500],
+                    const SizedBox(width: 4),
+                    Text(
+                      "currency".tr,
+                      style: TextStyle(
+                        fontFamily: 'IBMPlexSansArabic',
+                        fontSize: 12,
+                        fontWeight: FontWeight.w400,
+                        color: Colors.grey[500],
+                      ),
                     ),
-                  ),
-                ],
+                    // [تخفيض] السعر قبل الخصم مشطوبًا
+                    if (offer.active) ...[
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          _formatAmount(offer.headlineOld),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: 'IBMPlexSansArabic',
+                            fontSize: 13,
+                            color: Colors.grey[500],
+                            decoration: TextDecoration.lineThrough,
+                            decorationColor: Colors.grey[500],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
               // المساحة + عداد المشاهدات جنب بعض
               Row(
@@ -297,6 +344,11 @@ class PropertyCard extends StatelessWidget {
               ),
             ],
           ),
+          // [تخفيض] سطر العرض: النسبة ومقدار التوفير وزر التفاصيل
+          if (offer.active) ...[
+            const SizedBox(height: 8),
+            _buildOfferStrip(context, offer),
+          ],
           const SizedBox(height: 5),
           // Title
           Text(
@@ -495,6 +547,57 @@ class PropertyCard extends StatelessWidget {
         return "$number $name";
     }
   }
+
+  /// [تخفيض] شريط العرض تحت السعر، يفتح تفاصيل العرض عند الضغط.
+  Widget _buildOfferStrip(BuildContext context, EstateDiscountInfo offer) {
+    final num? saving = offer.headlineSaving;
+    return Material(
+      color: kOfferColor.withValues(alpha: 0.08),
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () => showEstateOfferDetails(context, estate),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          child: Row(
+            children: [
+              const Icon(Icons.local_offer_outlined, size: 15, color: kOfferColor),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  saving != null && saving > 0
+                      ? "خصم ${offer.percentLabel}%، وفّر ${_formatAmount(saving)} ${"currency".tr}"
+                      : "خصم ${offer.percentLabel}% على السعر",
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: 'IBMPlexSansArabic',
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: kOfferColor,
+                  ),
+                ),
+              ),
+              const Text(
+                "تفاصيل العرض",
+                style: TextStyle(
+                  fontFamily: 'IBMPlexSansArabic',
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: kOfferColor,
+                ),
+              ),
+              const Icon(Icons.chevron_left_rounded, size: 18, color: kOfferColor),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// يعرض المبلغ بنفس صيغة formatPrice ("1.4 مليون").
+  String _formatAmount(num? value) =>
+      value == null ? "—" : formatPrice(value.toString());
 
   String formatPrice(String priceStr) {
     final num? price = num.tryParse(priceStr);

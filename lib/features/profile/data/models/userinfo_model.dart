@@ -31,6 +31,9 @@ class UserInfoModel {
   String? unified_number = "";
   ProviderIdentity? provider;
 
+  String? falLicenseNumber;
+
+
   UserInfoModel({
     this.id,
     this.name,
@@ -107,6 +110,9 @@ class UserInfoModel {
     accountVerification = json['account_verification']?.toString() ?? "0";
     advertiserNo = json['advertiser_no']?.toString();
     unified_number = json['unified_number']?.toString();
+
+    falLicenseNumber = json['fal_license_number']?.toString();
+
   }
 
   Map<String, dynamic> toJson() {
@@ -139,6 +145,9 @@ class UserInfoModel {
     data['userinfo'] = userinfo?.toJson();
     data['estate_count'] = estateCount;
     data['agent'] = agent?.toJson();
+
+    data['fal_license_number'] = falLicenseNumber;
+
     return data;
   }
 

@@ -187,6 +187,20 @@ class EstateRepo {
       "advertiser_number": estate.advertiserNumber ?? "" ,
       "idType": estate.idType ?? "" ,
 
+
+
+
+
+
+
+// حقول الخصم بالأسماء التي يتوقعها Laravel
+      "discount_percent": estate.discountPercent?.toString() ?? "",
+      "price_after_discount": estate.priceAfterDiscount?.toString() ?? "",
+
+
+
+
+
     });
 
     return await apiClient.postData(AppConstants.CREATE_ESATE_URI, body);

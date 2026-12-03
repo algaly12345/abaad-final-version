@@ -108,7 +108,7 @@ class AuthController extends GetxController implements GetxService {
 
   void resetBusiness() {
     _businessIndex =
-        Get.find<SplashController>().configModel?.businessPlan?.commission == 0
+    Get.find<SplashController>().configModel?.businessPlan?.commission == 0
         ? 1
         : 0;
     _activeSubscriptionIndex = 0;
@@ -116,7 +116,7 @@ class AuthController extends GetxController implements GetxService {
     _secondStep = 'second_step';
     isFirstTime = true;
     _paymentIndex =
-        Get.find<SplashController>().configModel?.freeTrialPeriodStatus == 0
+    Get.find<SplashController>().configModel?.freeTrialPeriodStatus == 0
         ? 1
         : 0;
   }
@@ -171,7 +171,7 @@ class AuthController extends GetxController implements GetxService {
       final String token = (response.body['token'] ?? '').toString();
       final bool verificationRequired =
           Get.find<SplashController>().configModel?.customerVerification ??
-          false;
+              false;
 
       if (!verificationRequired && token.isNotEmpty) {
         await authRepo.saveUserToken(token);
@@ -204,10 +204,10 @@ class AuthController extends GetxController implements GetxService {
   //    forced through the verification screen unnecessarily.
   // ---------------------------------------------------------------------
   Future<ResponseModel> login(
-    String? phone,
-    String password, {
-    bool alreadyInApp = false,
-  }) async {
+      String? phone,
+      String password, {
+        bool alreadyInApp = false,
+      }) async {
     _isLoading = true;
     update();
     Response response = await authRepo.login(phone: phone, password: password);
@@ -215,7 +215,7 @@ class AuthController extends GetxController implements GetxService {
     if (response.statusCode == 200) {
       final String token = (response.body['token'] ?? '').toString();
       final bool isPhoneVerified = _asBool(response.body['is_phone_verified']);
-       final bool verificationRequired = (Get.find<SplashController>().configModel?.customerVerification ?? false) && !isPhoneVerified;
+      final bool verificationRequired = (Get.find<SplashController>().configModel?.customerVerification ?? false) && !isPhoneVerified;
       //
       // // Only persist the token (i.e. actually log the user in) when no
       // // further OTP step is required. If verification is still required,
@@ -307,10 +307,10 @@ class AuthController extends GetxController implements GetxService {
   }
 
   void saveUserNumberAndPassword(
-    String number,
-    String password,
-    String countryCode,
-  ) {
+      String number,
+      String password,
+      String countryCode,
+      ) {
     authRepo.saveUserNumberAndPassword(number, password, countryCode);
   }
 
@@ -451,11 +451,11 @@ class AuthController extends GetxController implements GetxService {
   }
 
   Future<ResponseModel?> resetPassword(
-    String resetToken,
-    String number,
-    String password,
-    String confirmPassword,
-  ) async {
+      String resetToken,
+      String number,
+      String password,
+      String confirmPassword,
+      ) async {
     // See note on forgetPassword() above.
     _isLoading = true;
     return null;
@@ -472,16 +472,16 @@ class AuthController extends GetxController implements GetxService {
     Response response = await authRepo.verifyPhone(phone, _verificationCode);
     ResponseModel responseModel;
     if (response.statusCode == 200) {
-
-
-         await authRepo.saveUserToken(token);
-
       if (token.isNotEmpty) {
         await authRepo.saveUserToken(token);
       }
-      try {
-        await authRepo.updateToken();
-      } catch (_) {}
+      // لا ننتظر تحديث توكن الإشعارات: على iOS قد يعلق طلب FCM/APNs ولا يرجع،
+      // فيبقى المستخدم عالقًا في شاشة التحقق رغم نجاحه. يعمل في الخلفية.
+      () async {
+        try {
+          await authRepo.updateToken().timeout(const Duration(seconds: 8));
+        } catch (_) {}
+      }();
       responseModel = ResponseModel(
         true,
         (response.body['message'] ?? '').toString(),
@@ -564,8 +564,8 @@ class AuthController extends GetxController implements GetxService {
   }
 
   Future<ResponseModel> setUpBusinessPlan(
-    BusinessPlanBody businessPlanBody,
-  ) async {
+      BusinessPlanBody businessPlanBody,
+      ) async {
     _isLoading = true;
     update();
     Response response = await authRepo.setUpBusinessPlan(businessPlanBody);
@@ -575,7 +575,7 @@ class AuthController extends GetxController implements GetxService {
       responseModel = ResponseModel(true, response.body.toString());
       Future.delayed(
         Duration(seconds: 2),
-        () => Get.offAllNamed(RouteHelper.getInitialRoute()),
+            () => Get.offAllNamed(RouteHelper.getInitialRoute()),
       );
     } else {
       responseModel = ResponseModel(false, response!.statusText.toString());

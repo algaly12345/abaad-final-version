@@ -20,6 +20,7 @@ import 'package:abaad_flutter/shared/widgets/drawer_menu.dart';
 import 'package:abaad_flutter/shared/widgets/estate_item.dart';
 import 'package:abaad_flutter/shared/widgets/no_data_screen.dart';
 import 'package:abaad_flutter/features/filter/view/screens/fillter_estate_sheet.dart';
+
 import 'package:abaad_flutter/shared/widgets/web_menu_bar.dart';
 import 'package:flip_card/flip_card.dart';
 import 'package:flutter/material.dart';
@@ -30,6 +31,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../estate/view/screens/filter_results_screen.dart' show FilterResultsScreen;
 import '../widgets/location_search_dialog.dart';
 import 'package:abaad_flutter/features/estate/view/screens/estate_search_screen.dart';
 import '../widgets/permission_dialog.dart';
@@ -511,7 +513,7 @@ class _MapViewScreenState extends State<MapScreen> {
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                "جاري التحميل...",
+                                'map_loading'.tr,
                                 style: TextStyle(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w600,
@@ -629,10 +631,15 @@ class _MapViewScreenState extends State<MapScreen> {
                                     ),
                                   ),
                                   GestureDetector(
+                                    // [فلتر] النتائج تُعرض في قائمة مستقلة، والخريطة
+                                    // تبقى كما هي دون أن تتحرك أو تتغيّر عقاراتها.
                                     onTap: () async {
-                                      cardTapped = true;
-                                      await Get.dialog(FiltersScreen());
-                                      await _applyFilterZoneIfChanged();
+                                      final filter = await Get.dialog<EstateFilter>(
+                                        const FiltersScreen(returnResult: true),
+                                      );
+                                      if (filter != null) {
+                                        Get.to(() => FilterResultsScreen(filter: filter));
+                                      }
                                     },
                                     child: Container(
                                       padding: const EdgeInsets.all(7),
@@ -1081,9 +1088,10 @@ class _MapViewScreenState extends State<MapScreen> {
   /// صغيرة بدل ثلاثة أزرار ElevatedButton كبيرة.
   Widget _buildTypeToggle() {
     const options = <MapEntry<String, String>>[
-      MapEntry('all', 'الكل'),
-      MapEntry('بيع', 'بيع'),
-      MapEntry('إيجار', 'إيجار'),
+      // المفتاح يُرسل للخادم كما هو، والقيمة مفتاح ترجمة للنص الظاهر.
+      MapEntry('all', 'map_type_all'),
+      MapEntry('بيع', 'map_type_sale'),
+      MapEntry('إيجار', 'map_type_rent'),
     ];
     final Color primary = Theme.of(context).primaryColor;
 
@@ -1122,7 +1130,7 @@ class _MapViewScreenState extends State<MapScreen> {
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Text(
-                o.value,
+                o.value.tr,
                 style: TextStyle(
                   fontFamily: 'IBMPlexSansArabic',
                   fontSize: 12.5,
@@ -1182,9 +1190,9 @@ class _MapViewScreenState extends State<MapScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          item(_offerBadge, 'مزودين الخدمات'),
-          item(_tourBadge, 'جولة افتراضية'),
-          item(_videoBadge, 'فيديو'),
+          item(_offerBadge, 'map_legend_service_providers'.tr),
+          item(_tourBadge, 'map_legend_virtual_tour'.tr),
+          item(_videoBadge, 'map_legend_video'.tr),
         ],
       ),
     );
@@ -1278,14 +1286,14 @@ class _MapViewScreenState extends State<MapScreen> {
 
   String _offerMainValue(ServiceOffers offer) {
     if (_isDiscountOffer(offer)) {
-      return '${offer.discount}% خصم';
+      return 'offer_percent_off'.trParams({'percent': '${offer.discount}'});
     }
 
     if ((offer.servicePrice ?? '').isNotEmpty && offer.servicePrice != '0') {
-      return '${offer.servicePrice} ر.س';
+      return 'amount_sar'.trParams({'amount': '${offer.servicePrice}'});
     }
 
-    return 'عرض خاص';
+    return 'offer_special'.tr;
   }
 
   Widget _offerInfoChip({
@@ -1427,7 +1435,7 @@ class _MapViewScreenState extends State<MapScreen> {
                               ),
                               const SizedBox(width: 5),
                               Text(
-                                hasDiscount ? "خصومات وخدمات" : "خدمات مرفقة",
+                                hasDiscount ? 'map_discounts_and_services'.tr : 'map_attached_services'.tr,
                                 style: robotoMedium.copyWith(
                                   fontSize: 11,
                                   color: hasDiscount
@@ -1564,9 +1572,9 @@ class _MapViewScreenState extends State<MapScreen> {
         .replaceAll(RegExp(r'\.$'), '');
 
     if (price >= 1000000) {
-      return "${trim(price / 1000000)} مليون";
+      return 'amount_million'.trParams({'value': trim(price / 1000000)});
     } else if (price >= 1000) {
-      return "${trim(price / 1000)} ألف";
+      return 'amount_thousand'.trParams({'value': trim(price / 1000)});
     } else {
       return trim(price);
     }
@@ -1611,7 +1619,7 @@ void _showServiceOffersDialog(Estate estate) {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'الخدمات المرفقة',
+                  'map_attached_services_title'.tr,
                   style: robotoBold.copyWith(
                     fontSize: 17,
                     color: Colors.black87,
@@ -1694,7 +1702,7 @@ void _showServiceOffersDialog(Estate estate) {
                                 Text(
                                   offer.title?.isNotEmpty == true
                                       ? offer.title!
-                                      : 'عرض مرفق',
+                                      : 'offer_attached'.tr,
                                   style: robotoBold.copyWith(
                                     fontSize: 14,
                                     color: Colors.black87,
@@ -1706,7 +1714,7 @@ void _showServiceOffersDialog(Estate estate) {
                                 Text(
                                   offer.provider_name?.isNotEmpty == true
                                       ? offer.provider_name!
-                                      : 'مزود خدمة',
+                                      : 'offer_service_provider'.tr,
                                   style: robotoMedium.copyWith(
                                     fontSize: 12,
                                     color: Colors.grey.shade700,
@@ -1727,7 +1735,7 @@ void _showServiceOffersDialog(Estate estate) {
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: Text(
-                              isDiscount ? 'خصم' : 'سعر خاص',
+                              isDiscount ? 'offer_tag_discount'.tr : 'offer_tag_special_price'.tr,
                               style: robotoBold.copyWith(
                                 fontSize: 10,
                                 color: Colors.white,
@@ -1792,7 +1800,7 @@ void _showServiceOffersDialog(Estate estate) {
                           if ((offer.expiryDate ?? '').isNotEmpty)
                             _offerInfoChip(
                               icon: Icons.event_outlined,
-                              label: 'ينتهي: ${offer.expiryDate}',
+                              label: 'offer_expires_on'.trParams({'date': '${offer.expiryDate}'}),
                             ),
                           if ((offer.offerType ?? '').isNotEmpty)
                             _offerInfoChip(
@@ -1835,7 +1843,7 @@ void _showServiceOffersDialog(Estate estate) {
                                       ),
                                       const SizedBox(width: 8),
                                       Text(
-                                        'اتصال',
+                                        'action_call'.tr,
                                         style: robotoBold.copyWith(
                                           fontSize: 12,
                                           color: const Color(0xFF1E3A8A),
@@ -1879,7 +1887,7 @@ void _showServiceOffersDialog(Estate estate) {
                                       ),
                                       const SizedBox(width: 8),
                                       Text(
-                                        'واتساب',
+                                        'action_whatsapp'.tr,
                                         style: robotoBold.copyWith(
                                           fontSize: 12,
                                           color: const Color(0xFF065F46),
@@ -1920,14 +1928,14 @@ bool _isDiscountOffer(ServiceOffers offer) {
 
 String _offerMainValue(ServiceOffers offer) {
   if (_isDiscountOffer(offer)) {
-    return '${offer.discount}% خصم';
+    return 'offer_percent_off'.trParams({'percent': '${offer.discount}'});
   }
 
   if ((offer.servicePrice ?? '').isNotEmpty && offer.servicePrice != '0') {
-    return '${offer.servicePrice} ر.س';
+    return 'amount_sar'.trParams({'amount': '${offer.servicePrice}'});
   }
 
-  return 'عرض خاص';
+  return 'offer_special'.tr;
 }
 
 Widget _offerInfoChip({
@@ -1969,9 +1977,9 @@ Widget _offerInfoChip({
 
 String _buildEstateShareMessage(Estate estate, {ServiceOffers? offer}) {
   final String title =
-  estate.title?.isNotEmpty == true ? estate.title! : 'عقار';
+  estate.title?.isNotEmpty == true ? estate.title! : 'estate_default_name'.tr;
   final String category =
-  estate.categoryName?.isNotEmpty == true ? estate.categoryName! : 'عقار';
+  estate.categoryName?.isNotEmpty == true ? estate.categoryName! : 'estate_default_name'.tr;
   final String space =
   estate.space?.isNotEmpty == true ? estate.space! : '-';
   final String price =
@@ -1983,26 +1991,28 @@ String _buildEstateShareMessage(Estate estate, {ServiceOffers? offer}) {
   final String provider =
   offer?.provider_name?.isNotEmpty == true ? offer!.provider_name! : '-';
   final String offerTitle =
-  offer?.title?.isNotEmpty == true ? offer!.title! : 'عرض مرفق';
+  offer?.title?.isNotEmpty == true ? offer!.title! : 'offer_attached'.tr;
 
-  return '''
-السلام عليكم
-وجدت هذا العرض في تطبيق العقار وأرغب بالاستفسار عنه.
-
-بيانات العقار:
-العنوان: $title
-النوع: $category
-المدينة: $city
-الحي: $districts
-المساحة: $space
-السعر: $price
-
-بيانات العرض:
-$offerTitle
-مزود الخدمة: $provider
-
-أرجو التواصل معي، شكرًا.
-''';
+  // رسالة واتساب بلغة التطبيق الحالية.
+  return [
+    'share_greeting'.tr,
+    'share_intro'.tr,
+    '',
+    'share_estate_details'.tr,
+    'share_title'.trParams({'value': title}),
+    'share_type'.trParams({'value': category}),
+    'share_city'.trParams({'value': city}),
+    'share_district'.trParams({'value': districts}),
+    'share_area'.trParams({'value': space}),
+    'share_price'.trParams({'value': price}),
+    '',
+    'share_offer_details'.tr,
+    offerTitle,
+    'share_provider'.trParams({'value': provider}),
+    '',
+    'share_closing'.tr,
+    '',
+  ].join('\n');
 }
 
 Future<void> _makePhoneCall(String phoneNumber) async {
@@ -2018,7 +2028,7 @@ Future<void> _makePhoneCall(String phoneNumber) async {
   if (await canLaunchUrl(phoneUri)) {
     await launchUrl(phoneUri);
   } else {
-    showCustomSnackBar('تعذر فتح الاتصال', isError: true);
+    showCustomSnackBar('error_open_call'.tr, isError: true);
   }
 }
 
@@ -2047,7 +2057,7 @@ Future<void> _openWhatsApp({
       mode: LaunchMode.externalApplication,
     );
   } else {
-    showCustomSnackBar('تعذر فتح واتساب', isError: true);
+    showCustomSnackBar('error_open_whatsapp'.tr, isError: true);
   }
 }
 

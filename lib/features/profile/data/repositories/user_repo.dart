@@ -72,6 +72,13 @@ class UserRepo {
 
 
 
+  Future<Response> removeAccount() async {
+    return await apiClient.deleteData(
+      AppConstants.CUSTOMER_DELETE_ACCOUNT_URI,
+      handleError: false,
+    );
+  }
+
 
 
   Future<Response> validateNafath(String idNumber) async {

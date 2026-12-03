@@ -44,7 +44,7 @@ class EstateModel {
     totalSize = json['total_size'];
     limit = json['limit']?.toString();
     offset = (json['offset'] != null &&
-            json['offset'].toString().trim().isNotEmpty)
+        json['offset'].toString().trim().isNotEmpty)
         ? int.tryParse(json['offset'].toString())
         : 0;
 
@@ -63,7 +63,7 @@ class EstateModel {
     data['limit'] = limit;
     data['offset'] = offset;
     data['estate'] = estates?.map((v) => v.toJson()).toList();
-      return data;
+    return data;
   }
 }
 
@@ -175,6 +175,14 @@ class Estate {
   String? responsibleEmployeeName;
   String? responsibleEmployeePhoneNumber;
 
+  // 🔹 [تخفيض] تخفيض السعر — يصل من الخادم في القائمة والخريطة والتفاصيل.
+  // price و totalPrice يبقيان السعر الأصلي، وهذه الحقول هي السعر بعد الخصم.
+  // في الأرض: priceAfterDiscount سعر المتر، و totalPriceAfterDiscount الإجمالي.
+  bool hasDiscount = false;
+  double? discountPercent;
+  String? priceAfterDiscount;
+  String? totalPriceAfterDiscount;
+
 
 
 
@@ -267,6 +275,10 @@ class Estate {
     this.identityUnified,
     this.responsibleEmployeeName,
     this.responsibleEmployeePhoneNumber,
+    this.hasDiscount = false,
+    this.discountPercent,
+    this.priceAfterDiscount,
+    this.totalPriceAfterDiscount,
   });
 
   Estate.fromJson(Map<String, dynamic> json) {
@@ -294,7 +306,7 @@ class Estate {
     qr = json['qr'];
     images = asJsonList(json['images']).map((e) => e.toString()).toList();
     planned = asJsonList(json['planned']).map((e) => e.toString()).toList();
-    arPath = json['ar_path'];
+    arPath = json['ar_path']?.toString();
     latitude = json['latitude']?.toString();
     longitude = json['longitude']?.toString();
     zoneId = json['zone_id'] != null ? int.tryParse(json['zone_id'].toString()) : 0;
@@ -391,9 +403,32 @@ class Estate {
     responsibleEmployeePhoneNumber =
         json['responsible_employee_phone_number']?.toString();
 
+    // [تخفيض] بعض نقاط النهاية قد لا ترسل has_discount، فنستنتجه من النسبة
+    // والسعر بعد الخصم. لا يُعتبر العقار مخفّضًا إلا إن وُجد الاثنان.
+    discountPercent = double.tryParse(json['discount_percent']?.toString() ?? '');
+    priceAfterDiscount = json['price_after_discount']?.toString();
+    totalPriceAfterDiscount = json['total_price_after_discount']?.toString();
+    final dynamic discountFlag = json['has_discount'];
+    final bool flagged = discountFlag == null
+        ? (discountPercent ?? 0) > 0
+        : (discountFlag == true || discountFlag == 1 || discountFlag.toString() == 'true');
+    hasDiscount = flagged &&
+        (discountPercent ?? 0) > 0 &&
+        (priceAfterDiscount?.trim().isNotEmpty ?? false);
 
 
 
+
+  }
+
+  /// هل للعقار جولة افتراضية فعلًا؟
+  /// ar_path يصل أحيانًا نصًا فارغًا "" أو مسافات أو كلمة "null" بدل null،
+  /// وكلها تعني أنه لا توجد جولة. استخدم هذا بدل `arPath != null`.
+  bool get hasVirtualTour {
+    final String link = (arPath ?? '').trim();
+    if (link.isEmpty || link.toLowerCase() == 'null') return false;
+    // أي رابط حقيقي فيه نقطة (matterport.com ...)، فيُستبعد مثل "0" أو "-".
+    return link.contains('.');
   }
 
   Map<String, dynamic> toJson() {
@@ -497,6 +532,11 @@ class Estate {
 
     data['responsible_employee_name'] = responsibleEmployeeName;
     data['responsible_employee_phone_number'] = responsibleEmployeePhoneNumber;
+
+    data['has_discount'] = hasDiscount;
+    data['discount_percent'] = discountPercent;
+    data['price_after_discount'] = priceAfterDiscount;
+    data['total_price_after_discount'] = totalPriceAfterDiscount;
 
     return data;
   }

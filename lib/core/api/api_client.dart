@@ -250,14 +250,16 @@ class ApiClient extends GetxService {
   Future<Response> postData(String uri, dynamic body, {Map<String, String>? headers, bool handleError = true}) async {
     try {
       if(kDebugMode) {
-        // debugPrint('====> API Call: $uri\nHeader: $_mainHeaders');
-        // log('====> API Body: $body');
+        debugPrint('====> API Call: $uri\nHeader: $_mainHeaders');
+         log('====> API Body: $body');
       }
       http.Response response = await http.post(
         Uri.parse(appBaseUrl+uri),
         body: jsonEncode(body),
         headers: headers ?? _mainHeaders,
       ).timeout(Duration(seconds: timeoutInSeconds));
+
+      log('====> API Body: $response');
       return handleResponse(response, uri, handleError);
     } catch (e) {
       print("🔴🔴 REAL EXCEPTION for $uri: ${e.runtimeType} -> $e");

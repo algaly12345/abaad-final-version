@@ -15,6 +15,8 @@ import 'package:abaad_flutter/shared/utils/styles.dart';
 import 'package:abaad_flutter/shared/widgets/custom_button.dart';
 import 'package:abaad_flutter/shared/widgets/custom_image.dart';
 import 'package:abaad_flutter/shared/widgets/custom_snackbar.dart';
+import 'package:abaad_flutter/shared/widgets/estate_offer.dart'
+    show EstateDiscountInfo, EstateOfferDetails, kOfferColor, formatAmount;
 import 'package:abaad_flutter/shared/widgets/map_details_view.dart';
 import 'package:abaad_flutter/shared/widgets/not_logged_in_screen.dart';
 import 'package:abaad_flutter/shared/widgets/offer_list.dart';
@@ -130,23 +132,23 @@ class _DettailsDilogState extends State<DettailsDilog> {
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(18),
             ),
-            title: const Column(
+            title: Column(
               children: [
-                Icon(
+                const Icon(
                   Icons.warning_amber_rounded,
                   color: Colors.red,
                   size: 60,
                 ),
-                SizedBox(height: 12),
+                const SizedBox(height: 12),
                 Text(
-                  "تنبيه",
+                  'details_alert_title'.tr,
                   textAlign: TextAlign.center,
                   style: TextStyle(fontWeight: FontWeight.bold),
                 ),
               ],
             ),
-            content: const Text(
-              "لا يمكن عرض تفاصيل هذا العقار لأن الإعلان غير صالح أو منتهي.",
+            content: Text(
+              'details_invalid_ad'.tr,
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 15, height: 1.6),
             ),
@@ -158,7 +160,7 @@ class _DettailsDilogState extends State<DettailsDilog> {
                   Navigator.of(context).pop();
                 },
                 icon: const Icon(Icons.arrow_back),
-                label: const Text("رجوع"),
+                label: Text('action_back'.tr),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.red,
                   foregroundColor: Colors.white,
@@ -184,7 +186,7 @@ class _DettailsDilogState extends State<DettailsDilog> {
     final lng = double.tryParse(widget.estate?.longitude ?? '');
 
     if (lat == null || lng == null) {
-      return const Center(child: Text("الموقع غير متوفر"));
+      return Center(child: Text('details_location_unavailable'.tr));
     }
 
     final currentLocale = Get.locale;
@@ -250,22 +252,22 @@ class _DettailsDilogState extends State<DettailsDilog> {
                   const SizedBox(height: 4),
                   const Divider(height: 24),
 
-                  _sectionBanner("معلومات الإعلان", Icons.campaign_rounded),
+                  _sectionBanner('details_ad_info'.tr, Icons.campaign_rounded),
                   const SizedBox(height: 10),
 
                   _infoTable(context, [
                     _InfoRowData("advertisement_type".tr,
                         widget.estate?.advertisementType ?? ""),
                     _InfoRowData(
-                        "استخدام العقار", widget.estate?.propertyUsages ?? ""),
-                    _InfoRowData("نوع وثيقة الملكية".tr,
+                        'details_property_usage'.tr, widget.estate?.propertyUsages ?? ""),
+                    _InfoRowData('details_deed_type'.tr,
                         widget.estate?.titleDeedTypeName ?? ""),
                     _InfoRowData("ad_license_number".tr,
                         widget.estate?.adLicenseNumber ?? ""),
-                    _InfoRowData("تاريح ترخيص الإعلان",
+                    _InfoRowData('details_ad_license_date'.tr,
                         widget.estate?.creationDate ?? ""),
                     _InfoRowData(
-                      "تاريخ إنتهاء ترخيص الإعلان",
+                      'details_ad_license_expiry'.tr,
                       widget.estate?.endDate ?? "",
                       valueColor: (DateTime.tryParse(
                           widget.estate?.endDate ?? "")
@@ -276,7 +278,7 @@ class _DettailsDilogState extends State<DettailsDilog> {
                     ),
                     if (widget.estate?.categoryName != null)
                       _InfoRowData(
-                          "نوع العقار".tr, widget.estate?.categoryName ?? ""),
+                          'details_property_type'.tr, widget.estate?.categoryName ?? ""),
                     _InfoRowData(
                         "plan_number".tr, widget.estate?.planNumber ?? ""),
                     if (widget.estate?.property_type != "ارض" &&
@@ -284,37 +286,37 @@ class _DettailsDilogState extends State<DettailsDilog> {
                       _InfoRowData("age_of_the_property".tr,
                           widget.estate?.ageEstate ?? ""),
                     if (widget.estate?.guaranteesAndTheirDuration != null)
-                      _InfoRowData("الضمانات ",
+                      _InfoRowData('details_guarantees'.tr,
                           widget.estate?.guaranteesAndTheirDuration ??
-                              "لا يوجد"),
+                              'details_none'.tr),
                     if (widget.estate?.mainLandUseTypeName != null)
-                      _InfoRowData("استخدام العقار".tr,
+                      _InfoRowData('details_property_usage'.tr,
                           widget.estate?.mainLandUseTypeName ?? ""),
                     if (widget.estate?.landNumber != null)
                       _InfoRowData(
-                          "رقم القطعة", widget.estate?.landNumber ?? ""),
+                          'details_plot_number'.tr, widget.estate?.landNumber ?? ""),
                     if (widget.estate?.numberOfRooms != null)
                       _InfoRowData(
-                          "عدد الغرف", widget.estate?.numberOfRooms ?? ""),
+                          'details_rooms_count'.tr, widget.estate?.numberOfRooms ?? ""),
                     if (widget.estate?.obligationsOnTheProperty != null &&
                         widget.estate?.obligationsOnTheProperty != "-")
-                      _InfoRowData("الالتزامات ",
+                      _InfoRowData('details_obligations'.tr,
                           widget.estate?.obligationsOnTheProperty ?? ""),
                     if (widget.estate?.space != null)
                       _InfoRowData("space".tr, widget.estate?.space ?? ""),
                     _InfoRowData("property_face".tr,
                         widget.estate?.propertyFace ?? ""),
                     if (widget.estate?.propertyUtilities != null)
-                      _InfoRowData("خدمات العقار".tr,
+                      _InfoRowData('details_property_services'.tr,
                           "${widget.estate?.propertyUtilities}"),
                     if (widget.estate?.locationDescriptionOnMOJDeed != null)
                       _InfoRowData(
-                          "وصف العقار حسب الصك".tr,
+                          'details_deed_description'.tr,
                           widget.estate?.locationDescriptionOnMOJDeed ??
                               ""),
-                    _InfoRowData("المنطقة", widget.estate?.zoneNameAr ?? ""),
-                    _InfoRowData("المدينة", widget.estate?.city ?? ""),
-                    _InfoRowData("الحي", widget.estate?.districts ?? ""),
+                    _InfoRowData('details_region'.tr, widget.estate?.zoneNameAr ?? ""),
+                    _InfoRowData('details_city'.tr, widget.estate?.city ?? ""),
+                    _InfoRowData('details_district'.tr, widget.estate?.districts ?? ""),
                     if (widget.estate?.streetSpace != null)
                       _InfoRowData("width_street".tr,
                           widget.estate?.streetSpace ?? ""),
@@ -347,27 +349,27 @@ class _DettailsDilogState extends State<DettailsDilog> {
                       _InfoRowData(
                           "deed_number".tr, widget.estate?.deedNumber ?? ""),
                     _InfoRowData(
-                        "رقم رخصة فال".tr, widget.estate!.brokerageAndMarketingLicenseNumber ?? ""),
+                        'details_fal_license'.tr, widget.estate!.brokerageAndMarketingLicenseNumber ?? ""),
                   ]),
 
                   const SizedBox(height: 6),
                   _sectionBanner(
-                      "معلومات حدود العقار", Icons.crop_square_rounded),
+                      'details_boundaries_info'.tr, Icons.crop_square_rounded),
                   const SizedBox(height: 10),
 
                   _infoTable(context, [
                     if (widget.estate?.northLimit != null)
                       _InfoRowData(
-                          "الحد الشمالي", widget.estate?.northLimit ?? ""),
+                          'details_north_limit'.tr, widget.estate?.northLimit ?? ""),
                     if (widget.estate?.southLimit != null)
                       _InfoRowData(
-                          "الحد الجنوبي", widget.estate?.southLimit ?? ""),
+                          'details_south_limit'.tr, widget.estate?.southLimit ?? ""),
                     if (widget.estate?.eastLimit != null)
                       _InfoRowData(
-                          "الحد الشرقي", widget.estate?.eastLimit ?? ""),
+                          'details_east_limit'.tr, widget.estate?.eastLimit ?? ""),
                     if (widget.estate?.westLimit != null)
                       _InfoRowData(
-                          "الحد الغربي", widget.estate?.westLimit ?? ""),
+                          'details_west_limit'.tr, widget.estate?.westLimit ?? ""),
                   ]),
 
                   (widget.estate?.networkType?.isNotEmpty ?? false)
@@ -394,13 +396,13 @@ class _DettailsDilogState extends State<DettailsDilog> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _sectionBanner("معلومات المعلن", Icons.person_rounded),
+                  _sectionBanner('details_advertiser_info'.tr, Icons.person_rounded),
                   const SizedBox(height: 14),
 
                   if (widget.estate?.advertiserName != null)
                     _advertiserFieldRow(
                       icon: Icons.person_rounded,
-                      label: "اسم المعلن",
+                      label: 'details_advertiser_name'.tr,
                       value: widget.estate!.advertiserName!,
                       trailing: widget.estate?.isValid != null
                           ? _statusBadge(widget.estate?.isValid)
@@ -414,7 +416,7 @@ class _DettailsDilogState extends State<DettailsDilog> {
                   if (widget.estate?.phoneNumber != null)
                     _advertiserFieldRow(
                       icon: Icons.phone_rounded,
-                      label: "رقم الجوال",
+                      label: 'details_mobile'.tr,
                       value: widget.estate!.phoneNumber!,
                       trailing:
                       buildCallButton(widget.estate!.phoneNumber!),
@@ -429,7 +431,7 @@ class _DettailsDilogState extends State<DettailsDilog> {
                     Row(
                       children: [
                         Text(
-                          "حالة الإعلان",
+                          'details_ad_status'.tr,
                           style: robotoRegular.copyWith(
                             fontSize: Dimensions.fontSizeDefault,
                             color: Theme.of(context).disabledColor,
@@ -457,7 +459,7 @@ class _DettailsDilogState extends State<DettailsDilog> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _sectionBanner(
-                        "الموظف المسؤول", Icons.support_agent_rounded),
+                        'details_responsible_employee'.tr, Icons.support_agent_rounded),
                     const SizedBox(height: 14),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
@@ -493,7 +495,7 @@ class _DettailsDilogState extends State<DettailsDilog> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               if ((widget.estate?.responsibleEmployeeName ??
-                                      '')
+                                  '')
                                   .isNotEmpty)
                                 Text(
                                   widget.estate!.responsibleEmployeeName!,
@@ -513,7 +515,7 @@ class _DettailsDilogState extends State<DettailsDilog> {
                                   borderRadius: BorderRadius.circular(20),
                                 ),
                                 child: Text(
-                                  "مسؤول التواصل بخصوص هذا العقار",
+                                  'details_contact_person'.tr,
                                   style: robotoMedium.copyWith(
                                     fontSize: 10.5,
                                     color: kSectionColor,
@@ -533,7 +535,7 @@ class _DettailsDilogState extends State<DettailsDilog> {
                           Expanded(
                             child: _responsiblePersonActionButton(
                               icon: Icons.call_rounded,
-                              label: "اتصال",
+                              label: 'action_call'.tr,
                               bg: const Color(0xFFEFF6FF),
                               border: const Color(0xFFBFDBFE),
                               iconColor: const Color(0xFF1D4ED8),
@@ -551,17 +553,17 @@ class _DettailsDilogState extends State<DettailsDilog> {
                           Expanded(
                             child: _responsiblePersonActionButton(
                               icon: Icons.chat_bubble_outline_rounded,
-                              label: "واتساب",
+                              label: 'action_whatsapp'.tr,
                               bg: const Color(0xFFECFDF5),
                               border: const Color(0xFFA7F3D0),
                               iconColor: const Color(0xFF059669),
                               textColor: const Color(0xFF065F46),
                               onTap: () async {
                                 final String cleaned =
-                                    widget.estate!.responsibleEmployeePhoneNumber!
-                                        .replaceAll(' ', '')
-                                        .replaceAll('+', '')
-                                        .replaceAll('-', '');
+                                widget.estate!.responsibleEmployeePhoneNumber!
+                                    .replaceAll(' ', '')
+                                    .replaceAll('+', '')
+                                    .replaceAll('-', '');
                                 final Uri whatsappAppUri = Uri.parse(
                                     "whatsapp://send?phone=$cleaned");
                                 final Uri whatsappWebUri = Uri.parse(
@@ -618,7 +620,7 @@ class _DettailsDilogState extends State<DettailsDilog> {
                               const SizedBox(width: 6),
                               Expanded(
                                 child: Text(
-                                  "الموقع حسب الصك من وزارة العدل",
+                                  'details_moj_location'.tr,
                                   style: TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.bold,
@@ -650,8 +652,8 @@ class _DettailsDilogState extends State<DettailsDilog> {
                               border: Border.all(
                                   color: Colors.blue.shade100),
                             ),
-                            child: const Text(
-                              "نأمل مطابقة الموقع أدناه مع الموقع المذكور في وصف عنوان العقار المكتوب.",
+                            child: Text(
+                              'details_location_note'.tr,
                               style: TextStyle(
                                 fontSize: 13,
                                 color: Colors.red,
@@ -687,9 +689,9 @@ class _DettailsDilogState extends State<DettailsDilog> {
                             widget.estate?.longitude ?? '');
 
                         if (lat == null || lng == null) {
-                          return const Center(
+                          return Center(
                             child: Text(
-                              'خطأ في إحداثيات الموقع',
+                              'details_coordinates_error'.tr,
                               style: TextStyle(color: Colors.red),
                             ),
                           );
@@ -779,7 +781,7 @@ class _DettailsDilogState extends State<DettailsDilog> {
                                 child: Text(
                                   advantage.name ?? '',
                                   style: robotoMedium.copyWith(
-                                    fontSize: Dimensions.fontSizeLarge,
+                                    fontSize: Dimensions.fontSizeExtraSmall,
                                     color: Theme.of(context)
                                         .textTheme
                                         .bodyLarge!
@@ -880,13 +882,13 @@ class _DettailsDilogState extends State<DettailsDilog> {
                 children: [
                   _copyableRow(
                     context,
-                    label: 'رقم رخصة الإعلان',
+                    label: 'license_ad_number'.tr,
                     value: widget.estate?.adLicenseNumber ?? "",
                   ),
                   const Divider(height: 20),
                   _copyableRow(
                     context,
-                    label: 'رقم وثيقة الملكية'.tr,
+                    label: 'details_deed_number'.tr,
                     value: widget.estate?.deedNumber ?? "",
                   ),
                 ],
@@ -903,7 +905,7 @@ class _DettailsDilogState extends State<DettailsDilog> {
                 children: [
                   // 🔹 عنوان واضح يوضّح إن الكارت ده بيانات ناشر
                   // الإعلان (بنفس أسلوب عناوين باقي البطاقات في الشاشة).
-                  _sectionBanner("ناشر الإعلان", Icons.storefront_rounded),
+                  _sectionBanner('details_publisher'.tr, Icons.storefront_rounded),
                   const SizedBox(height: 14),
 
                   GestureDetector(
@@ -995,7 +997,7 @@ class _DettailsDilogState extends State<DettailsDilog> {
                                           size: 13, color: Colors.white),
                                       const SizedBox(width: 4),
                                       Text(
-                                        "رخصة فال: ${widget.estate!.users!.falLicenseNumber}",
+                                        "details_fal_license_value".trParams({'value': '${widget.estate!.users!.falLicenseNumber}'}),
                                         style: robotoBold.copyWith(
                                           fontSize: 11,
                                           color: Colors.white,
@@ -1112,7 +1114,7 @@ class _DettailsDilogState extends State<DettailsDilog> {
                                     color: kSectionColor, size: 17),
                                 const SizedBox(width: 7),
                                 Text(
-                                  "تواصل عبر",
+                                  'details_contact_via'.tr,
                                   style: robotoBold.copyWith(
                                     fontSize: 13.5,
                                     color: Colors.black87,
@@ -1256,7 +1258,7 @@ class _DettailsDilogState extends State<DettailsDilog> {
   }
 
   /// شريط عنوان كامل العرض بخلفية كحلية (نفس الأقسام الرئيسية القديمة:
-  /// "معلومات الإعلان"، "معلومات حدود العقار"، "معلومات المعلن") لكن الآن
+  /// 'details_ad_info'.tr، 'details_boundaries_info'.tr، 'details_advertiser_info'.tr) لكن الآن
   /// موحّد في دالة واحدة بدل تكرار نفس الكود ثلاث مرات، مع إضافة أيقونة.
   Widget _sectionBanner(String title, IconData icon) {
     return Container(
@@ -1359,41 +1361,89 @@ class _DettailsDilogState extends State<DettailsDilog> {
   /// بالضبط، فقط بشكل شارات (Pills) مع أيقونة بدل صندوق مربع.
   Widget _priceRow(BuildContext context) {
     final bool isLand = widget.estate?.categoryName == "ارض";
+    final offer = EstateDiscountInfo.of(widget.estate);
+
+    // ── العقار عليه عرض/تخفيض: السعر بعد الخصم + القديم مشطوب + بطاقة العرض ──
+    if (offer.active) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(color: kOfferColor, borderRadius: BorderRadius.circular(30)),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.local_offer_rounded, size: 14, color: Colors.white),
+                  const SizedBox(width: 4),
+                  Text(
+                    'offer_discount_badge'.trParams({'percent': offer.percentLabel}),
+                    style: robotoBold.copyWith(fontSize: Dimensions.fontSizeSmall, color: Colors.white),
+                  ),
+                ]),
+              ),
+              _pricePill(
+                label: offer.headlineLabel(discounted: true),
+                value: formatAmount(offer.headlineNew),
+                color: kOfferColor,
+              ),
+              Text(
+                formatAmount(offer.headlineOld),
+                style: robotoRegular.copyWith(
+                  fontSize: Dimensions.fontSizeDefault,
+                  color: Colors.grey.shade500,
+                  decoration: TextDecoration.lineThrough,
+                  decorationColor: Colors.grey.shade500,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          // بطاقة تفاصيل العرض (قبل/بعد، مقدار التوفير، سعر المتر للأرض)
+          EstateOfferDetails(estate: widget.estate),
+        ],
+      );
+    }
+
     return Wrap(
       spacing: 8,
       runSpacing: 8,
       children: [
         _pricePill(
-          label: isLand ? "سعر المتر" : "price".tr,
+          label: isLand ? 'price_per_meter'.tr : "price".tr,
           value: formatPrice(widget.estate?.price ?? "0"),
         ),
         if (isLand && widget.estate?.totalPrice != "undefined")
           _pricePill(
-            label: "إجمالي السعر",
+            label: 'details_total_price'.tr,
             value: formatPrice(widget.estate?.totalPrice ?? "0"),
           ),
       ],
     );
   }
 
-  Widget _pricePill({required String label, required String value}) {
+  Widget _pricePill({required String label, required String value, Color? color}) {
+    final Color sc = color ?? kSectionColor;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: kSectionColor.withOpacity(0.08),
+        color: sc.withOpacity(0.08),
         borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: kSectionColor.withOpacity(0.25)),
+        border: Border.all(color: sc.withOpacity(0.25)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.payments_rounded, size: 14, color: kSectionColor),
+          Icon(Icons.payments_rounded, size: 14, color: sc),
           const SizedBox(width: 4),
           Text(
             label,
             style: robotoRegular.copyWith(
               fontSize: Dimensions.fontSizeSmall,
-              color: kSectionColor,
+              color: sc,
             ),
           ),
           const SizedBox(width: 4),
@@ -1401,12 +1451,12 @@ class _DettailsDilogState extends State<DettailsDilog> {
             value,
             style: robotoBold.copyWith(
               fontSize: Dimensions.fontSizeDefault,
-              color: kSectionColor,
+              color: sc,
             ),
           ),
           const SizedBox(width: 2),
           Image.asset('assets/image/riyals.png',
-              width: 14, height: 14, color: kSectionColor),
+              width: 14, height: 14, color: sc),
         ],
       ),
     );
@@ -1795,8 +1845,8 @@ class _DettailsDilogState extends State<DettailsDilog> {
   }
 
   String getAdStatusText(String? isValid) {
-    if (isValid == "1") return "ساري";
-    return "ملغي";
+    if (isValid == "1") return 'details_status_valid'.tr;
+    return 'details_status_cancelled'.tr;
   }
 
   Color getAdStatusColor(String? isValid) {
@@ -1815,7 +1865,7 @@ class _DettailsDilogState extends State<DettailsDilog> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            "رابط الإعلان في هيئة العقار",
+            'details_rega_link'.tr,
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
@@ -1837,7 +1887,7 @@ class _DettailsDilogState extends State<DettailsDilog> {
                   if (mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: const Text('لا يمكن فتح الرابط'),
+                        content: Text('details_cannot_open_link'.tr),
                         backgroundColor: Theme.of(context).colorScheme.error,
                       ),
                     );
@@ -1880,7 +1930,7 @@ class _DettailsDilogState extends State<DettailsDilog> {
           ),
           const SizedBox(height: 12),
           Text(
-            "اضغط على الرمز لفتح الرابط",
+            'details_tap_qr'.tr,
             style: TextStyle(
               fontSize: 12,
               color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
@@ -1890,7 +1940,7 @@ class _DettailsDilogState extends State<DettailsDilog> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              // 🔹 كان بيفتح واتساب بالغلط رغم إن نصه وأيقونته "نسخ الرابط"
+              // 🔹 كان بيفتح واتساب بالغلط رغم إن نصه وأيقونته 'details_copy_link'.tr
               // — دلوقتي بينسخ الرابط فعليًا للحافظة (Clipboard) ويظهر
               // تأكيد بسيط (Snackbar) بعد النسخ.
               TextButton.icon(
@@ -1898,15 +1948,15 @@ class _DettailsDilogState extends State<DettailsDilog> {
                   await Clipboard.setData(ClipboardData(text: url));
                   if (mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('تم نسخ الرابط'),
+                      SnackBar(
+                        content: Text('details_link_copied'.tr),
                         duration: Duration(seconds: 2),
                       ),
                     );
                   }
                 },
                 icon: const Icon(Icons.copy_outlined, size: 18),
-                label: const Text('نسخ الرابط'),
+                label: Text('details_copy_link'.tr),
                 style: TextButton.styleFrom(
                   foregroundColor: Theme.of(context).primaryColor,
                 ),
@@ -1918,7 +1968,7 @@ class _DettailsDilogState extends State<DettailsDilog> {
                   }
                 },
                 icon: const Icon(Icons.share_outlined, size: 18),
-                label: const Text('مشاركة واتساب'),
+                label: Text('details_share_whatsapp'.tr),
               ),
             ],
           ),
@@ -2095,7 +2145,7 @@ class _DettailsDilogState extends State<DettailsDilog> {
               if (await canLaunchUrl(callUri)) {
                 await launchUrl(callUri);
               } else {
-                showCustomSnackBar("لا يمكن إجراء المكالمة");
+                showCustomSnackBar('details_cannot_call'.tr);
               }
             },
           ),
@@ -2109,9 +2159,9 @@ class _DettailsDilogState extends State<DettailsDilog> {
               final advertiserPhone = widget.estate?.users?.phone;
               // رابط ChottuLink قصير (بلا إحالة/مكافأة)، مع تراجع للرابط الخام.
               final estateUrl =
-                  await resolveEstateShareLink(widget.estate?.id ?? 0);
+              await resolveEstateShareLink(widget.estate?.id ?? 0);
               final message =
-                  "السلام عليكم، أرغب في الاستفسار عن هذا العقار المعروض على منصة وتطبيق أبعاد العقارية:\n$estateUrl";
+              "details_whatsapp_message".trParams({'url': '$estateUrl'});
               final whatsappUrl =
                   "https://wa.me/$advertiserPhone?text=${Uri.encodeComponent(message)}";
               launchUrl(Uri.parse(whatsappUrl),
@@ -2181,7 +2231,7 @@ class _DettailsDilogState extends State<DettailsDilog> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
-                      isExpired ?? false ? "غير نشط" : "نشط",
+                      isExpired ?? false ? 'details_inactive'.tr : 'details_active'.tr,
                       style: const TextStyle(
                         fontSize: 12,
                         color: Colors.white,
@@ -2246,7 +2296,7 @@ class _DettailsDilogState extends State<DettailsDilog> {
               borderRadius: BorderRadius.circular(20),
             ),
             child: Text(
-              isExpired ?? false ? "منتهي" : "ساري",
+              isExpired ?? false ? 'details_expired'.tr : 'details_status_valid'.tr,
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
@@ -2382,7 +2432,7 @@ Widget buildPhoneRow(BuildContext context, {required String phoneNumber}) {
         ElevatedButton.icon(
           onPressed: () {},
           icon: const Icon(Icons.call, size: 18),
-          label: const Text("اتصال"),
+          label: Text('action_call'.tr),
           style: ElevatedButton.styleFrom(
             backgroundColor: Colors.green,
             shape: RoundedRectangleBorder(
@@ -2452,9 +2502,9 @@ String formatPrice(String priceStr) {
   final num safePrice = price ?? 0;
 
   if (safePrice >= 1000000) {
-    return "${(safePrice / 1000000).toStringAsFixed(2)} مليون";
+    return 'amount_million'.trParams({'value': (safePrice / 1000000).toStringAsFixed(2)});
   } else if (safePrice >= 1000) {
-    return "${(safePrice / 1000).toStringAsFixed(2)} ألف";
+    return 'amount_thousand'.trParams({'value': (safePrice / 1000).toStringAsFixed(2)});
   } else {
     return safePrice.toString();
   }
@@ -2467,7 +2517,7 @@ openDialPad(String phoneNumber) async {
   }
 }
 /// عنصر بيانات بسيط يربط أيقونة برابط ولون تدرّجي مميّز (Brand Color)،
-/// يُستخدم لعرض أيقونات وسائل التواصل في كارت "ناشر الإعلان".
+/// يُستخدم لعرض أيقونات وسائل التواصل في كارت 'details_publisher'.tr.
 class _SocialLinkStyle {
   final String icon;
   final String? url;
